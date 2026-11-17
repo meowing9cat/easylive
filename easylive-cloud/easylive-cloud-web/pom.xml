@@ -34,7 +34,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>2.2.6.RELEASE</version>
                 <configuration>
-                    <mainClass>com.easylive.EasyliveCloudWebRunApplication</mainClass>
+                    <mainClass>com.easylive.web.EasyliveCloudWebRunApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>

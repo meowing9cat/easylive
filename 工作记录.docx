@@ -2,6 +2,10 @@
 *
 nacos路径：D:\Software_for_English\nacos-server-2.4.2.1\nacos\bin\startup.cmd
 seata路径：D:\Software_for_English\seata\seata-2.1.0-incubating-bin\bin\seata-server.bat
+es路径：D:\Software_for_English\elasticsearch\elasticsearch-7.12.1\bin\elasticsearch.bat
+kibana路径：D:\Software_for_English\elasticsearch\kibana-7.12.1-windows-x86_64\bin\kibana.bat
+kibana地址：http://localhost:5601/app/dev_tools#/console
+deepseek harness:npx @deepseek-ai/dsh web
 *
 ---
 
@@ -109,3 +113,15 @@ spring:
     *   数据库报错？去 Nacos 里看看是不是密码没改。
     *   前端 404？检查 Gateway 的路由配置和 `StripPrefix` 是否正确。
 5.  **启动顺序**：MySQL/Redis -> Nacos -> Seata -> ES -> 后端微服务（admin/web/resource/interact） -> Gateway -> 前端。
+-
+创建了数据库和表
+配置了基础代码
+
+生成es工具类
+EsConfiguration设置es
+EsSearchComponent提供操作es的方法
+启动时创建es索引
+
+完成了内部接口过滤器
+
+测试了直接访问interact的接口和通过gateway间接访问
