@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.easylive.mappers.UserVideoSeriesMapper">
+
+	<!--实体映射-->
+	<resultMap id="base_result_map" type="com.easylive.entity.po.UserVideoSeries">
+		<!--合集ID-->
+		<id column="series_id" property="seriesId"  />
+		<!--创建用户ID-->
+		<result column="user_id" property="userId"  />
+		<!--合集名称-->
+		<result column="series_name" property="seriesName"  />
+		<!--合集描述-->
+		<result column="series_description" property="seriesDescription"  />
+		<!--合集排序号-->
+		<result column="sort" property="sort"  />
+		<!--创建时间-->
+		<result column="create_time" property="createTime"  />
+		<!--最后修改时间-->
+		<result column="update_time" property="updateTime"  />
+	</resultMap>
+
+
+	<!-- 通用查询结果列-->
+	<sql id="base_column_list">
+		 u.series_id,u.user_id,u.series_name,u.series_description,u.sort,
+		 u.create_time,u.update_time
+	</sql>
+
+	<sql id="base_condition_filed">
+			<if test="query.seriesId != null">
+				 and  u.series_id = #{query.seriesId}
+			</if>
+			<if test="query.userId != null and query.userId!=''">
+				 and  u.user_id = #{query.userId}
+			</if>
+			<if test="query.seriesName != null and query.seriesName!=''">
+				 and  u.series_name = #{query.seriesName}
+			</if>
+			<if test="query.seriesDescription != null and query.seriesDescription!=''">
+				 and  u.series_description = #{query.seriesDescription}
+			</if>
+			<if test="query.sort != null">
+				 and  u.sort = #{query.sort}
+			</if>
+			<if test="query.createTime != null and query.createTime!=''">
+				 <![CDATA[ and  u.create_time=str_to_date(#{query.createTime}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.updateTime != null and query.updateTime!=''">
+				 <![CDATA[ and  u.update_time=str_to_date(#{query.updateTime}, '%Y-%m-%d') ]]>
+			</if>
+	</sql>
+
+	<!-- 通用查询条件列-->
+	<sql id="query_condition">
+	 <where>
+			<include refid="base_condition_filed" />
+			<if test="query.userIdFuzzy!= null  and query.userIdFuzzy!=''">
+				 and  u.user_id like concat('%', #{query.userIdFuzzy}, '%')
+			</if>
+			<if test="query.seriesNameFuzzy!= null  and query.seriesNameFuzzy!=''">
+				 and  u.series_name like concat('%', #{query.seriesNameFuzzy}, '%')
+			</if>
+			<if test="query.seriesDescriptionFuzzy!= null  and query.seriesDescriptionFuzzy!=''">
+				 and  u.series_description like concat('%', #{query.seriesDescriptionFuzzy}, '%')
+			</if>
+			<if test="query.createTimeStart!= null and query.createTimeStart!=''">
+				 <![CDATA[ and  u.create_time>=str_to_date(#{query.createTimeStart}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.createTimeEnd!= null and query.createTimeEnd!=''">
+				 <![CDATA[ and  u.create_time< date_sub(str_to_date(#{query.createTimeEnd},'%Y-%m-%d'),interval -1 day) ]]>
+			</if>
+			<if test="query.updateTimeStart!= null and query.updateTimeStart!=''">
+				 <![CDATA[ and  u.update_time>=str_to_date(#{query.updateTimeStart}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.updateTimeEnd!= null and query.updateTimeEnd!=''">
+				 <![CDATA[ and  u.update_time< date_sub(str_to_date(#{query.updateTimeEnd},'%Y-%m-%d'),interval -1 day) ]]>
+			</if>
+	 </where>
+	</sql>
+
+	<!-- 查询集合-->
+	<select id="selectList" resultMap="base_result_map" >
+		 SELECT <include refid="base_column_list" /> FROM user_video_series u <include refid="query_condition" />
+		 <if test="query.orderBy!=null">
+			 order by ${query.orderBy}
+		 </if>
+		 <if test="query.simplePage!=null">
+			 limit #{query.simplePage.start},#{query.simplePage.end}
+		 </if>
+	</select>
+
+	<!-- 查询数量-->
+	<select id="selectCount" resultType="java.lang.Integer" >
+		 SELECT count(1) FROM user_video_series u <include refid="query_condition" />
+	</select>
+
+	<!-- 插入 （匹配有值的字段）-->
+	<insert id="insert" parameterType="com.easylive.entity.po.UserVideoSeries">
+		<selectKey keyProperty="bean.seriesId" resultType="Integer" order="AFTER">
+			SELECT LAST_INSERT_ID()
+		</selectKey>
+		 INSERT INTO user_video_series
+		 <trim prefix="(" suffix=")" suffixOverrides="," >
+			<if test="bean.userId != null">
+				 user_id,
+			</if>
+			<if test="bean.seriesName != null">
+				 series_name,
+			</if>
+			<if test="bean.seriesDescription != null">
+				 series_description,
+			</if>
+			<if test="bean.sort != null">
+				 sort,
+			</if>
+			<if test="bean.createTime != null">
+				 create_time,
+			</if>
+			<if test="bean.updateTime != null">
+				 update_time,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides="," >
+			<if test="bean.userId!=null">
+				 #{bean.userId},
+			</if>
+			<if test="bean.seriesName!=null">
+				 #{bean.seriesName},
+			</if>
+			<if test="bean.seriesDescription!=null">
+				 #{bean.seriesDescription},
+			</if>
+			<if test="bean.sort!=null">
+				 #{bean.sort},
+			</if>
+			<if test="bean.createTime!=null">
+				 #{bean.createTime},
+			</if>
+			<if test="bean.updateTime!=null">
+				 #{bean.updateTime},
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 插入或者更新 （匹配有值的字段）-->
+	<insert id="insertOrUpdate" parameterType="com.easylive.entity.po.UserVideoSeries">
+		 INSERT INTO user_video_series
+		 <trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="bean.seriesId != null">
+				 series_id,
+			</if>
+			<if test="bean.userId != null">
+				 user_id,
+			</if>
+			<if test="bean.seriesName != null">
+				 series_name,
+			</if>
+			<if test="bean.seriesDescription != null">
+				 series_description,
+			</if>
+			<if test="bean.sort != null">
+				 sort,
+			</if>
+			<if test="bean.createTime != null">
+				 create_time,
+			</if>
+			<if test="bean.updateTime != null">
+				 update_time,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="bean.seriesId!=null">
+				 #{bean.seriesId},
+			</if>
+			<if test="bean.userId!=null">
+				 #{bean.userId},
+			</if>
+			<if test="bean.seriesName!=null">
+				 #{bean.seriesName},
+			</if>
+			<if test="bean.seriesDescription!=null">
+				 #{bean.seriesDescription},
+			</if>
+			<if test="bean.sort!=null">
+				 #{bean.sort},
+			</if>
+			<if test="bean.createTime!=null">
+				 #{bean.createTime},
+			</if>
+			<if test="bean.updateTime!=null">
+				 #{bean.updateTime},
+			</if>
+		 </trim>
+		 on DUPLICATE key update 
+		 <trim prefix="" suffix="" suffixOverrides=",">
+			<if test="bean.userId!=null">
+				 user_id = VALUES(user_id),
+			</if>
+			<if test="bean.seriesName!=null">
+				 series_name = VALUES(series_name),
+			</if>
+			<if test="bean.seriesDescription!=null">
+				 series_description = VALUES(series_description),
+			</if>
+			<if test="bean.sort!=null">
+				 sort = VALUES(sort),
+			</if>
+			<if test="bean.createTime!=null">
+				 create_time = VALUES(create_time),
+			</if>
+			<if test="bean.updateTime!=null">
+				 update_time = VALUES(update_time),
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 添加 （批量插入）-->
+	<insert id="insertBatch" parameterType="com.easylive.entity.po.UserVideoSeries" useGeneratedKeys="true" keyProperty="seriesId">
+		 INSERT INTO user_video_series(
+			 user_id,
+			 series_name,
+			 series_description,
+			 sort,
+			 create_time,
+			 update_time
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.userId},
+				 #{item.seriesName},
+				 #{item.seriesDescription},
+				 #{item.sort},
+				 #{item.createTime},
+				 #{item.updateTime}
+			 )
+		 </foreach>
+	</insert>
+
+	<!-- 批量新增修改 （批量插入）-->
+	<insert id="insertOrUpdateBatch" parameterType="com.easylive.entity.po.UserVideoSeries">
+		 INSERT INTO user_video_series(
+			 user_id,
+			 series_name,
+			 series_description,
+			 sort,
+			 create_time,
+			 update_time
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.userId},
+				 #{item.seriesName},
+				 #{item.seriesDescription},
+				 #{item.sort},
+				 #{item.createTime},
+				 #{item.updateTime}
+			 )
+		 </foreach>
+			on DUPLICATE key update 
+			user_id = VALUES(user_id),
+			series_name = VALUES(series_name),
+			series_description = VALUES(series_description),
+			sort = VALUES(sort),
+			create_time = VALUES(create_time),
+			update_time = VALUES(update_time)
+	</insert>
+
+	<!--多条件修改-->
+	<update id="updateByParam" parameterType="com.easylive.entity.query.UserVideoSeriesQuery">
+		 UPDATE user_video_series u
+ 		 <set> 
+			<if test="bean.userId != null">
+				 user_id = #{bean.userId},
+			</if>
+			<if test="bean.seriesName != null">
+				 series_name = #{bean.seriesName},
+			</if>
+			<if test="bean.seriesDescription != null">
+				 series_description = #{bean.seriesDescription},
+			</if>
+			<if test="bean.sort != null">
+				 sort = #{bean.sort},
+			</if>
+			<if test="bean.createTime != null">
+				 create_time = #{bean.createTime},
+			</if>
+			<if test="bean.updateTime != null">
+				 update_time = #{bean.updateTime},
+			</if>
+ 		 </set>
+ 		 <include refid="query_condition" />
+	</update>
+
+	<!--多条件删除-->
+	<delete id="deleteByParam">
+		 delete u from user_video_series u
+ 		 <include refid="query_condition" />
+	</delete>
+
+	<!-- 根据SeriesId修改-->
+	<update id="updateBySeriesId" parameterType="com.easylive.entity.po.UserVideoSeries">
+		 UPDATE user_video_series
+ 		 <set> 
+			<if test="bean.userId != null">
+				 user_id = #{bean.userId},
+			</if>
+			<if test="bean.seriesName != null">
+				 series_name = #{bean.seriesName},
+			</if>
+			<if test="bean.seriesDescription != null">
+				 series_description = #{bean.seriesDescription},
+			</if>
+			<if test="bean.sort != null">
+				 sort = #{bean.sort},
+			</if>
+			<if test="bean.createTime != null">
+				 create_time = #{bean.createTime},
+			</if>
+			<if test="bean.updateTime != null">
+				 update_time = #{bean.updateTime},
+			</if>
+ 		 </set>
+ 		 where series_id=#{seriesId}
+	</update>
+
+	<!-- 根据SeriesId删除-->
+	<delete id="deleteBySeriesId">
+		delete from user_video_series where series_id=#{seriesId}
+	</delete>
+
+	<!-- 根据PrimaryKey获取对象-->
+	<select id="selectBySeriesId" resultMap="base_result_map" >
+		select <include refid="base_column_list" /> from user_video_series u where series_id=#{seriesId}
+	</select>
+
+</mapper>

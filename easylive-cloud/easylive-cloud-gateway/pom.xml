@@ -14,6 +14,7 @@
     <packaging>jar</packaging>
 
     <properties>
+        <codeversion>6375519685</codeversion>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
@@ -53,6 +54,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
 
     </dependencies>
     <build>
@@ -62,7 +68,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>2.2.6.RELEASE</version>
                 <configuration>
-                    <mainClass>com.easylive.gateway.EasyliveCloudGatewayRunApplication</mainClass>
+                    <mainClass>com.easylive.EasyliveCloudGatewayRunApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>

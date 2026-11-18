@@ -125,3 +125,7 @@ EsSearchComponent提供操作es的方法
 完成了内部接口过滤器
 
 测试了直接访问interact的接口和通过gateway间接访问
+-
+调整包结构
+完成各种工具类的准备
+整理后续需要补充的公共逻辑，记录TODO

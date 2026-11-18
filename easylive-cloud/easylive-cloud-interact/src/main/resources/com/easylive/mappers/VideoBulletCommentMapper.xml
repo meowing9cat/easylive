@@ -1,0 +1,400 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.easylive.mappers.VideoBulletCommentMapper">
+
+	<!--实体映射-->
+	<resultMap id="base_result_map" type="com.easylive.entity.po.VideoBulletComment">
+		<!--弹幕自增ID-->
+		<id column="bullet_comment_id" property="bulletCommentId"  />
+		<!--视频ID-->
+		<result column="video_id" property="videoId"  />
+		<!--分P ID-->
+		<result column="part_id" property="partId"  />
+		<!--发送用户ID-->
+		<result column="user_id" property="userId"  />
+		<!--弹幕出现的时间(秒)-->
+		<result column="time" property="time"  />
+		<!--展示位置：0滚动，1顶部，2底部-->
+		<result column="mode" property="mode"  />
+		<!--弹幕颜色(十六进制)-->
+		<result column="color" property="color"  />
+		<!--弹幕发送时间-->
+		<result column="post_time" property="postTime"  />
+		<!--弹幕内容-->
+		<result column="text" property="text"  />
+	</resultMap>
+
+
+	<!-- 通用查询结果列-->
+	<sql id="base_column_list">
+		 v.bullet_comment_id,v.video_id,v.part_id,v.user_id,v.time,
+		 v.mode,v.color,v.post_time,v.text
+	</sql>
+
+	<sql id="base_condition_filed">
+			<if test="query.bulletCommentId != null">
+				 and  v.bullet_comment_id = #{query.bulletCommentId}
+			</if>
+			<if test="query.videoId != null and query.videoId!=''">
+				 and  v.video_id = #{query.videoId}
+			</if>
+			<if test="query.partId != null and query.partId!=''">
+				 and  v.part_id = #{query.partId}
+			</if>
+			<if test="query.userId != null and query.userId!=''">
+				 and  v.user_id = #{query.userId}
+			</if>
+			<if test="query.time != null">
+				 and  v.time = #{query.time}
+			</if>
+			<if test="query.mode != null">
+				 and  v.mode = #{query.mode}
+			</if>
+			<if test="query.color != null and query.color!=''">
+				 and  v.color = #{query.color}
+			</if>
+			<if test="query.postTime != null and query.postTime!=''">
+				 <![CDATA[ and  v.post_time=str_to_date(#{query.postTime}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.text != null and query.text!=''">
+				 and  v.text = #{query.text}
+			</if>
+	</sql>
+
+	<!-- 通用查询条件列-->
+	<sql id="query_condition">
+	 <where>
+			<include refid="base_condition_filed" />
+			<if test="query.videoIdFuzzy!= null  and query.videoIdFuzzy!=''">
+				 and  v.video_id like concat('%', #{query.videoIdFuzzy}, '%')
+			</if>
+			<if test="query.partIdFuzzy!= null  and query.partIdFuzzy!=''">
+				 and  v.part_id like concat('%', #{query.partIdFuzzy}, '%')
+			</if>
+			<if test="query.userIdFuzzy!= null  and query.userIdFuzzy!=''">
+				 and  v.user_id like concat('%', #{query.userIdFuzzy}, '%')
+			</if>
+			<if test="query.colorFuzzy!= null  and query.colorFuzzy!=''">
+				 and  v.color like concat('%', #{query.colorFuzzy}, '%')
+			</if>
+			<if test="query.postTimeStart!= null and query.postTimeStart!=''">
+				 <![CDATA[ and  v.post_time>=str_to_date(#{query.postTimeStart}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.postTimeEnd!= null and query.postTimeEnd!=''">
+				 <![CDATA[ and  v.post_time< date_sub(str_to_date(#{query.postTimeEnd},'%Y-%m-%d'),interval -1 day) ]]>
+			</if>
+			<if test="query.textFuzzy!= null  and query.textFuzzy!=''">
+				 and  v.text like concat('%', #{query.textFuzzy}, '%')
+			</if>
+	 </where>
+	</sql>
+
+	<!-- 查询集合-->
+	<select id="selectList" resultMap="base_result_map" >
+		 SELECT <include refid="base_column_list" /> FROM video_bullet_comment v <include refid="query_condition" />
+		 <if test="query.orderBy!=null">
+			 order by ${query.orderBy}
+		 </if>
+		 <if test="query.simplePage!=null">
+			 limit #{query.simplePage.start},#{query.simplePage.end}
+		 </if>
+	</select>
+
+	<!-- 查询数量-->
+	<select id="selectCount" resultType="java.lang.Integer" >
+		 SELECT count(1) FROM video_bullet_comment v <include refid="query_condition" />
+	</select>
+
+	<!-- 插入 （匹配有值的字段）-->
+	<insert id="insert" parameterType="com.easylive.entity.po.VideoBulletComment">
+		<selectKey keyProperty="bean.bulletCommentId" resultType="Integer" order="AFTER">
+			SELECT LAST_INSERT_ID()
+		</selectKey>
+		 INSERT INTO video_bullet_comment
+		 <trim prefix="(" suffix=")" suffixOverrides="," >
+			<if test="bean.videoId != null">
+				 video_id,
+			</if>
+			<if test="bean.partId != null">
+				 part_id,
+			</if>
+			<if test="bean.userId != null">
+				 user_id,
+			</if>
+			<if test="bean.time != null">
+				 time,
+			</if>
+			<if test="bean.mode != null">
+				 mode,
+			</if>
+			<if test="bean.color != null">
+				 color,
+			</if>
+			<if test="bean.postTime != null">
+				 post_time,
+			</if>
+			<if test="bean.text != null">
+				 text,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides="," >
+			<if test="bean.videoId!=null">
+				 #{bean.videoId},
+			</if>
+			<if test="bean.partId!=null">
+				 #{bean.partId},
+			</if>
+			<if test="bean.userId!=null">
+				 #{bean.userId},
+			</if>
+			<if test="bean.time!=null">
+				 #{bean.time},
+			</if>
+			<if test="bean.mode!=null">
+				 #{bean.mode},
+			</if>
+			<if test="bean.color!=null">
+				 #{bean.color},
+			</if>
+			<if test="bean.postTime!=null">
+				 #{bean.postTime},
+			</if>
+			<if test="bean.text!=null">
+				 #{bean.text},
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 插入或者更新 （匹配有值的字段）-->
+	<insert id="insertOrUpdate" parameterType="com.easylive.entity.po.VideoBulletComment">
+		 INSERT INTO video_bullet_comment
+		 <trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="bean.bulletCommentId != null">
+				 bullet_comment_id,
+			</if>
+			<if test="bean.videoId != null">
+				 video_id,
+			</if>
+			<if test="bean.partId != null">
+				 part_id,
+			</if>
+			<if test="bean.userId != null">
+				 user_id,
+			</if>
+			<if test="bean.time != null">
+				 time,
+			</if>
+			<if test="bean.mode != null">
+				 mode,
+			</if>
+			<if test="bean.color != null">
+				 color,
+			</if>
+			<if test="bean.postTime != null">
+				 post_time,
+			</if>
+			<if test="bean.text != null">
+				 text,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="bean.bulletCommentId!=null">
+				 #{bean.bulletCommentId},
+			</if>
+			<if test="bean.videoId!=null">
+				 #{bean.videoId},
+			</if>
+			<if test="bean.partId!=null">
+				 #{bean.partId},
+			</if>
+			<if test="bean.userId!=null">
+				 #{bean.userId},
+			</if>
+			<if test="bean.time!=null">
+				 #{bean.time},
+			</if>
+			<if test="bean.mode!=null">
+				 #{bean.mode},
+			</if>
+			<if test="bean.color!=null">
+				 #{bean.color},
+			</if>
+			<if test="bean.postTime!=null">
+				 #{bean.postTime},
+			</if>
+			<if test="bean.text!=null">
+				 #{bean.text},
+			</if>
+		 </trim>
+		 on DUPLICATE key update 
+		 <trim prefix="" suffix="" suffixOverrides=",">
+			<if test="bean.videoId!=null">
+				 video_id = VALUES(video_id),
+			</if>
+			<if test="bean.partId!=null">
+				 part_id = VALUES(part_id),
+			</if>
+			<if test="bean.userId!=null">
+				 user_id = VALUES(user_id),
+			</if>
+			<if test="bean.time!=null">
+				 time = VALUES(time),
+			</if>
+			<if test="bean.mode!=null">
+				 mode = VALUES(mode),
+			</if>
+			<if test="bean.color!=null">
+				 color = VALUES(color),
+			</if>
+			<if test="bean.postTime!=null">
+				 post_time = VALUES(post_time),
+			</if>
+			<if test="bean.text!=null">
+				 text = VALUES(text),
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 添加 （批量插入）-->
+	<insert id="insertBatch" parameterType="com.easylive.entity.po.VideoBulletComment" useGeneratedKeys="true" keyProperty="bulletCommentId">
+		 INSERT INTO video_bullet_comment(
+			 video_id,
+			 part_id,
+			 user_id,
+			 time,
+			 mode,
+			 color,
+			 post_time,
+			 text
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.videoId},
+				 #{item.partId},
+				 #{item.userId},
+				 #{item.time},
+				 #{item.mode},
+				 #{item.color},
+				 #{item.postTime},
+				 #{item.text}
+			 )
+		 </foreach>
+	</insert>
+
+	<!-- 批量新增修改 （批量插入）-->
+	<insert id="insertOrUpdateBatch" parameterType="com.easylive.entity.po.VideoBulletComment">
+		 INSERT INTO video_bullet_comment(
+			 video_id,
+			 part_id,
+			 user_id,
+			 time,
+			 mode,
+			 color,
+			 post_time,
+			 text
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.videoId},
+				 #{item.partId},
+				 #{item.userId},
+				 #{item.time},
+				 #{item.mode},
+				 #{item.color},
+				 #{item.postTime},
+				 #{item.text}
+			 )
+		 </foreach>
+			on DUPLICATE key update 
+			video_id = VALUES(video_id),
+			part_id = VALUES(part_id),
+			user_id = VALUES(user_id),
+			time = VALUES(time),
+			mode = VALUES(mode),
+			color = VALUES(color),
+			post_time = VALUES(post_time),
+			text = VALUES(text)
+	</insert>
+
+	<!--多条件修改-->
+	<update id="updateByParam" parameterType="com.easylive.entity.query.VideoBulletCommentQuery">
+		 UPDATE video_bullet_comment v
+ 		 <set> 
+			<if test="bean.videoId != null">
+				 video_id = #{bean.videoId},
+			</if>
+			<if test="bean.partId != null">
+				 part_id = #{bean.partId},
+			</if>
+			<if test="bean.userId != null">
+				 user_id = #{bean.userId},
+			</if>
+			<if test="bean.time != null">
+				 time = #{bean.time},
+			</if>
+			<if test="bean.mode != null">
+				 mode = #{bean.mode},
+			</if>
+			<if test="bean.color != null">
+				 color = #{bean.color},
+			</if>
+			<if test="bean.postTime != null">
+				 post_time = #{bean.postTime},
+			</if>
+			<if test="bean.text != null">
+				 text = #{bean.text},
+			</if>
+ 		 </set>
+ 		 <include refid="query_condition" />
+	</update>
+
+	<!--多条件删除-->
+	<delete id="deleteByParam">
+		 delete v from video_bullet_comment v
+ 		 <include refid="query_condition" />
+	</delete>
+
+	<!-- 根据BulletCommentId修改-->
+	<update id="updateByBulletCommentId" parameterType="com.easylive.entity.po.VideoBulletComment">
+		 UPDATE video_bullet_comment
+ 		 <set> 
+			<if test="bean.videoId != null">
+				 video_id = #{bean.videoId},
+			</if>
+			<if test="bean.partId != null">
+				 part_id = #{bean.partId},
+			</if>
+			<if test="bean.userId != null">
+				 user_id = #{bean.userId},
+			</if>
+			<if test="bean.time != null">
+				 time = #{bean.time},
+			</if>
+			<if test="bean.mode != null">
+				 mode = #{bean.mode},
+			</if>
+			<if test="bean.color != null">
+				 color = #{bean.color},
+			</if>
+			<if test="bean.postTime != null">
+				 post_time = #{bean.postTime},
+			</if>
+			<if test="bean.text != null">
+				 text = #{bean.text},
+			</if>
+ 		 </set>
+ 		 where bullet_comment_id=#{bulletCommentId}
+	</update>
+
+	<!-- 根据BulletCommentId删除-->
+	<delete id="deleteByBulletCommentId">
+		delete from video_bullet_comment where bullet_comment_id=#{bulletCommentId}
+	</delete>
+
+	<!-- 根据PrimaryKey获取对象-->
+	<select id="selectByBulletCommentId" resultMap="base_result_map" >
+		select <include refid="base_column_list" /> from video_bullet_comment v where bullet_comment_id=#{bulletCommentId}
+	</select>
+
+</mapper>

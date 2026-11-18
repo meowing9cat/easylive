@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.easylive.mappers.UserFocusMapper">
+
+	<!--实体映射-->
+	<resultMap id="base_result_map" type="com.easylive.entity.po.UserFocus">
+		<!--自增ID-->
+		<id column="id" property="id"  />
+		<!--关注者(粉丝)ID-->
+		<result column="follower_user_id" property="followerUserId"  />
+		<!--被关注者(UP主)ID-->
+		<result column="be_followed_user_id" property="beFollowedUserId"  />
+		<!--关注时间-->
+		<result column="focus_time" property="focusTime"  />
+	</resultMap>
+
+
+	<!-- 通用查询结果列-->
+	<sql id="base_column_list">
+		 u.id,u.follower_user_id,u.be_followed_user_id,u.focus_time
+	</sql>
+
+	<sql id="base_condition_filed">
+			<if test="query.id != null">
+				 and  u.id = #{query.id}
+			</if>
+			<if test="query.followerUserId != null and query.followerUserId!=''">
+				 and  u.follower_user_id = #{query.followerUserId}
+			</if>
+			<if test="query.beFollowedUserId != null and query.beFollowedUserId!=''">
+				 and  u.be_followed_user_id = #{query.beFollowedUserId}
+			</if>
+			<if test="query.focusTime != null and query.focusTime!=''">
+				 <![CDATA[ and  u.focus_time=str_to_date(#{query.focusTime}, '%Y-%m-%d') ]]>
+			</if>
+	</sql>
+
+	<!-- 通用查询条件列-->
+	<sql id="query_condition">
+	 <where>
+			<include refid="base_condition_filed" />
+			<if test="query.followerUserIdFuzzy!= null  and query.followerUserIdFuzzy!=''">
+				 and  u.follower_user_id like concat('%', #{query.followerUserIdFuzzy}, '%')
+			</if>
+			<if test="query.beFollowedUserIdFuzzy!= null  and query.beFollowedUserIdFuzzy!=''">
+				 and  u.be_followed_user_id like concat('%', #{query.beFollowedUserIdFuzzy}, '%')
+			</if>
+			<if test="query.focusTimeStart!= null and query.focusTimeStart!=''">
+				 <![CDATA[ and  u.focus_time>=str_to_date(#{query.focusTimeStart}, '%Y-%m-%d') ]]>
+			</if>
+			<if test="query.focusTimeEnd!= null and query.focusTimeEnd!=''">
+				 <![CDATA[ and  u.focus_time< date_sub(str_to_date(#{query.focusTimeEnd},'%Y-%m-%d'),interval -1 day) ]]>
+			</if>
+	 </where>
+	</sql>
+
+	<!-- 查询集合-->
+	<select id="selectList" resultMap="base_result_map" >
+		 SELECT <include refid="base_column_list" /> FROM user_focus u <include refid="query_condition" />
+		 <if test="query.orderBy!=null">
+			 order by ${query.orderBy}
+		 </if>
+		 <if test="query.simplePage!=null">
+			 limit #{query.simplePage.start},#{query.simplePage.end}
+		 </if>
+	</select>
+
+	<!-- 查询数量-->
+	<select id="selectCount" resultType="java.lang.Integer" >
+		 SELECT count(1) FROM user_focus u <include refid="query_condition" />
+	</select>
+
+	<!-- 插入 （匹配有值的字段）-->
+	<insert id="insert" parameterType="com.easylive.entity.po.UserFocus">
+		<selectKey keyProperty="bean.id" resultType="Integer" order="AFTER">
+			SELECT LAST_INSERT_ID()
+		</selectKey>
+		 INSERT INTO user_focus
+		 <trim prefix="(" suffix=")" suffixOverrides="," >
+			<if test="bean.followerUserId != null">
+				 follower_user_id,
+			</if>
+			<if test="bean.beFollowedUserId != null">
+				 be_followed_user_id,
+			</if>
+			<if test="bean.focusTime != null">
+				 focus_time,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides="," >
+			<if test="bean.followerUserId!=null">
+				 #{bean.followerUserId},
+			</if>
+			<if test="bean.beFollowedUserId!=null">
+				 #{bean.beFollowedUserId},
+			</if>
+			<if test="bean.focusTime!=null">
+				 #{bean.focusTime},
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 插入或者更新 （匹配有值的字段）-->
+	<insert id="insertOrUpdate" parameterType="com.easylive.entity.po.UserFocus">
+		 INSERT INTO user_focus
+		 <trim prefix="(" suffix=")" suffixOverrides=",">
+			<if test="bean.id != null">
+				 id,
+			</if>
+			<if test="bean.followerUserId != null">
+				 follower_user_id,
+			</if>
+			<if test="bean.beFollowedUserId != null">
+				 be_followed_user_id,
+			</if>
+			<if test="bean.focusTime != null">
+				 focus_time,
+			</if>
+		 </trim>
+		 <trim prefix="values (" suffix=")" suffixOverrides=",">
+			<if test="bean.id!=null">
+				 #{bean.id},
+			</if>
+			<if test="bean.followerUserId!=null">
+				 #{bean.followerUserId},
+			</if>
+			<if test="bean.beFollowedUserId!=null">
+				 #{bean.beFollowedUserId},
+			</if>
+			<if test="bean.focusTime!=null">
+				 #{bean.focusTime},
+			</if>
+		 </trim>
+		 on DUPLICATE key update 
+		 <trim prefix="" suffix="" suffixOverrides=",">
+			<if test="bean.followerUserId!=null">
+				 follower_user_id = VALUES(follower_user_id),
+			</if>
+			<if test="bean.beFollowedUserId!=null">
+				 be_followed_user_id = VALUES(be_followed_user_id),
+			</if>
+			<if test="bean.focusTime!=null">
+				 focus_time = VALUES(focus_time),
+			</if>
+		 </trim>
+	</insert>
+
+	<!-- 添加 （批量插入）-->
+	<insert id="insertBatch" parameterType="com.easylive.entity.po.UserFocus" useGeneratedKeys="true" keyProperty="id">
+		 INSERT INTO user_focus(
+			 follower_user_id,
+			 be_followed_user_id,
+			 focus_time
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.followerUserId},
+				 #{item.beFollowedUserId},
+				 #{item.focusTime}
+			 )
+		 </foreach>
+	</insert>
+
+	<!-- 批量新增修改 （批量插入）-->
+	<insert id="insertOrUpdateBatch" parameterType="com.easylive.entity.po.UserFocus">
+		 INSERT INTO user_focus(
+			 follower_user_id,
+			 be_followed_user_id,
+			 focus_time
+		 )values
+		 <foreach collection="list" item="item" separator=",">
+			 (
+				 #{item.followerUserId},
+				 #{item.beFollowedUserId},
+				 #{item.focusTime}
+			 )
+		 </foreach>
+			on DUPLICATE key update 
+			follower_user_id = VALUES(follower_user_id),
+			be_followed_user_id = VALUES(be_followed_user_id),
+			focus_time = VALUES(focus_time)
+	</insert>
+
+	<!--多条件修改-->
+	<update id="updateByParam" parameterType="com.easylive.entity.query.UserFocusQuery">
+		 UPDATE user_focus u
+ 		 <set> 
+			<if test="bean.followerUserId != null">
+				 follower_user_id = #{bean.followerUserId},
+			</if>
+			<if test="bean.beFollowedUserId != null">
+				 be_followed_user_id = #{bean.beFollowedUserId},
+			</if>
+			<if test="bean.focusTime != null">
+				 focus_time = #{bean.focusTime},
+			</if>
+ 		 </set>
+ 		 <include refid="query_condition" />
+	</update>
+
+	<!--多条件删除-->
+	<delete id="deleteByParam">
+		 delete u from user_focus u
+ 		 <include refid="query_condition" />
+	</delete>
+
+	<!-- 根据Id修改-->
+	<update id="updateById" parameterType="com.easylive.entity.po.UserFocus">
+		 UPDATE user_focus
+ 		 <set> 
+			<if test="bean.followerUserId != null">
+				 follower_user_id = #{bean.followerUserId},
+			</if>
+			<if test="bean.beFollowedUserId != null">
+				 be_followed_user_id = #{bean.beFollowedUserId},
+			</if>
+			<if test="bean.focusTime != null">
+				 focus_time = #{bean.focusTime},
+			</if>
+ 		 </set>
+ 		 where id=#{id}
+	</update>
+
+	<!-- 根据Id删除-->
+	<delete id="deleteById">
+		delete from user_focus where id=#{id}
+	</delete>
+
+	<!-- 根据PrimaryKey获取对象-->
+	<select id="selectById" resultMap="base_result_map" >
+		select <include refid="base_column_list" /> from user_focus u where id=#{id}
+	</select>
+
+	<!-- 根据FollowerUserIdAndBeFollowedUserId修改-->
+	<update id="updateByFollowerUserIdAndBeFollowedUserId" parameterType="com.easylive.entity.po.UserFocus">
+		 UPDATE user_focus
+ 		 <set> 
+			<if test="bean.focusTime != null">
+				 focus_time = #{bean.focusTime},
+			</if>
+ 		 </set>
+ 		 where follower_user_id=#{followerUserId} and be_followed_user_id=#{beFollowedUserId}
+	</update>
+
+	<!-- 根据FollowerUserIdAndBeFollowedUserId删除-->
+	<delete id="deleteByFollowerUserIdAndBeFollowedUserId">
+		delete from user_focus where follower_user_id=#{followerUserId} and be_followed_user_id=#{beFollowedUserId}
+	</delete>
+
+	<!-- 根据PrimaryKey获取对象-->
+	<select id="selectByFollowerUserIdAndBeFollowedUserId" resultMap="base_result_map" >
+		select <include refid="base_column_list" /> from user_focus u where follower_user_id=#{followerUserId} and be_followed_user_id=#{beFollowedUserId}
+	</select>
+
+</mapper>

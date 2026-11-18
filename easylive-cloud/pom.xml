@@ -26,6 +26,7 @@
 
 
     <properties>
+        <codeversion>6375519685</codeversion>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>1.8</maven.compiler.source>
         <maven.compiler.target>1.8</maven.compiler.target>
@@ -48,6 +49,7 @@
         <commons.io.version>2.5</commons.io.version>
         <feign-okhttp.version>10.2.0</feign-okhttp.version>
         <okhttp3.version>4.12.0</okhttp3.version>
+        <lombok.version>1.18.22</lombok.version>
         <captcha.verion>1.6.2</captcha.verion>
         <es.version>3.3.2</es.version>
     </properties>
@@ -210,6 +212,12 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-data-redis</artifactId>
                 <version>${springboot.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
             </dependency>
 
             <dependency>

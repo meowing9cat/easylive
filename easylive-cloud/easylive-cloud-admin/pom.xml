@@ -26,6 +26,11 @@
             <artifactId>easylive-cloud-common</artifactId>
             <version>1.0</version>
         </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
 
     </dependencies>
     <build>
@@ -35,7 +40,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>2.2.6.RELEASE</version>
                 <configuration>
-                    <mainClass>com.easylive.admin.EasyliveCloudAdminRunApplication</mainClass>
+                    <mainClass>com.easylive.EasyliveCloudAdminRunApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>
