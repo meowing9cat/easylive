@@ -4,9 +4,25 @@ import com.easylive.exception.BusinessException;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Random;
 
 
 public class StringTools {
+
+    private static final String RANDOM_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    private static final Random RANDOM = new Random();
+
+    /**
+     * 生成指定长度的随机串（大小写字母 + 数字）
+     */
+    public static String getRandomString(int length) {
+        StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            sb.append(RANDOM_CHARS.charAt(RANDOM.nextInt(RANDOM_CHARS.length())));
+        }
+        return sb.toString();
+    }
 
     public static void checkParam(Object param) {
         try {
@@ -53,3 +69,4 @@ public class StringTools {
         return false;
     }
 }
+

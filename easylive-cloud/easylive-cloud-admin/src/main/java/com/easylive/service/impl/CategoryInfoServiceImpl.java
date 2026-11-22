@@ -85,6 +85,17 @@ public class CategoryInfoServiceImpl implements CategoryInfoService {
 	}
 
 	/**
+	 * 批量修改排序（按传入id的顺序设置排序号，从1开始）
+	 */
+	@Override
+	public Integer changeSort(List<Integer> categoryIdList) {
+		if (categoryIdList == null || categoryIdList.isEmpty()) {
+			return 0;
+		}
+		return this.categoryInfoMapper.changeSort(categoryIdList);
+	}
+
+	/**
 	 * 多条件更新
 	 */
 	@Override

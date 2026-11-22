@@ -1,6 +1,7 @@
 package com.easylive.service;
 
 
+import com.easylive.entity.dto.UserInfoRedisDto;
 import com.easylive.entity.vo.PaginationResultVO;
 import com.easylive.entity.po.UserInfo;
 import com.easylive.entity.query.UserInfoQuery;
@@ -105,5 +106,24 @@ public interface UserInfoService {
 	 * 根据NickName删除
 	 */
 	Integer deleteUserInfoByNickName(String nickName);
+
+	/**
+	 * 用户注册
+	 *
+	 * @param email    邮箱
+	 * @param password 密码（明文）
+	 * @param nickName 昵称
+	 */
+	void register(String email, String password, String nickName);
+
+	/**
+	 * 用户登录
+	 *
+	 * @param email    邮箱
+	 * @param password 密码（明文）
+	 * @param ip       登录IP
+	 * @return 登录用户信息（含 token）
+	 */
+	UserInfoRedisDto login(String email, String password, String ip);
 
 }

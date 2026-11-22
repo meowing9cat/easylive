@@ -285,4 +285,19 @@
 		select <include refid="base_column_list" /> from category_info c where category_code=#{categoryCode}
 	</select>
 
+	<!-- 批量修改排序（按传入id的顺序设置排序号，从1开始）-->
+	<update id="changeSort">
+		 UPDATE category_info
+		 SET sort = CASE category_id
+		<foreach collection="categoryIdList" item="categoryId" index="index">
+			 WHEN #{categoryId} THEN #{index} + 1
+		</foreach>
+		 END
+		 WHERE category_id IN
+		<foreach collection="categoryIdList" item="categoryId" open="(" separator="," close=")">
+			#{categoryId}
+		</foreach>
+	</update>
+
+
 </mapper>

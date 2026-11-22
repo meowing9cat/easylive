@@ -41,6 +41,11 @@ public interface CategoryInfoService {
 	 * 批量新增/修改
 	 */
 	Integer addOrUpdateBatch(List<CategoryInfo> listBean);
+	
+	/**
+	 * 批量修改排序（按传入id的顺序设置排序号，从1开始）
+	 */
+	Integer changeSort(List<Integer> categoryIdList);
 
 	/**
 	 * 多条件更新

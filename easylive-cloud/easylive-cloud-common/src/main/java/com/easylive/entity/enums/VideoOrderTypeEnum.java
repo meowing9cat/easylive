@@ -6,7 +6,7 @@ package com.easylive.entity.enums;
 public enum VideoOrderTypeEnum {
 
     PLAY_COUNT(0, "playCount"),
-    DANMU_COUNT(1, "danmuCount"),
+    BULLET_COMMENT_COUNT(1, "bulletCommentCount"),
     COLLECT_COUNT(2, "collectCount"),
     CREATE_TIME(3, "createTime");
 

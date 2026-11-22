@@ -2,6 +2,8 @@ package com.easylive.mappers;
 
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 /**
  * 分类信息 数据库操作接口
  */
@@ -41,6 +43,12 @@ public interface CategoryInfoMapper<T,P> extends BaseMapper<T,P> {
 	 * 根据CategoryCode获取对象
 	 */
 	 T selectByCategoryCode(@Param("categoryCode") String categoryCode);
+
+
+	/**
+	 * 批量修改排序（按传入id的顺序设置排序号，从1开始）
+	 */
+	Integer changeSort(@Param("categoryIdList") List<Integer> categoryIdList);
 
 
 }

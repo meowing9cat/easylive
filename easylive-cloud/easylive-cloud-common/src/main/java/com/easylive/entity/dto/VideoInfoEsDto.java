@@ -58,7 +58,7 @@ public class VideoInfoEsDto implements Serializable {
     /**
      * 弹幕数
      */
-    private Integer danmuCount = 0;
+    private Integer bulletCommentCount = 0;
 
     /**
      * 收藏数
@@ -158,12 +158,12 @@ public class VideoInfoEsDto implements Serializable {
         this.playCount = playCount;
     }
 
-    public Integer getDanmuCount() {
-        return danmuCount;
+    public Integer getBulletCommentCount() {
+        return bulletCommentCount;
     }
 
-    public void setDanmuCount(Integer danmuCount) {
-        this.danmuCount = danmuCount;
+    public void setBulletCommentCount(Integer bulletCommentCount) {
+        this.bulletCommentCount = bulletCommentCount;
     }
 
     public Integer getCollectCount() {

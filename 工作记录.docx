@@ -4,7 +4,7 @@ nacos路径：D:\Software_for_English\nacos-server-2.4.2.1\nacos\bin\startup.cmd
 seata路径：D:\Software_for_English\seata\seata-2.1.0-incubating-bin\bin\seata-server.bat
 es路径：D:\Software_for_English\elasticsearch\elasticsearch-7.12.1\bin\elasticsearch.bat
 kibana路径：D:\Software_for_English\elasticsearch\kibana-7.12.1-windows-x86_64\bin\kibana.bat
-kibana地址：http://localhost:5601/app/dev_tools#/console
+kibana地址：http://localhost:5601/
 deepseek harness:npx @deepseek-ai/dsh web
 *
 ---
@@ -129,3 +129,9 @@ EsSearchComponent提供操作es的方法
 调整包结构
 完成各种工具类的准备
 整理后续需要补充的公共逻辑，记录TODO
+
+完成了/web/account接口的开发、测试
+
+完成了/admin/category接口的开发、测试
+
+//TODO 管理员登录相关接口，管理后台拦截器

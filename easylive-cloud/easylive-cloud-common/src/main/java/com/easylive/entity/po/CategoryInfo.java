@@ -1,6 +1,7 @@
 package com.easylive.entity.po;
 
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -33,6 +34,11 @@ public class CategoryInfo implements Serializable {
 	 * 排序号
 	 */
 	private Integer sort;
+
+	/**
+	 * 子分类（缓存中的二级树结构使用）
+	 */
+	private List<CategoryInfo> children;
 
 
 	public void setCategoryId(Integer categoryId){
@@ -73,6 +79,14 @@ public class CategoryInfo implements Serializable {
 
 	public Integer getSort(){
 		return this.sort;
+	}
+
+	public void setChildren(List<CategoryInfo> children){
+		this.children = children;
+	}
+
+	public List<CategoryInfo> getChildren(){
+		return this.children;
 	}
 
 	@Override

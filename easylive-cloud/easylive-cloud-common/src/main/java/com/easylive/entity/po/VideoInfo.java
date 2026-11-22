@@ -125,9 +125,10 @@ public class VideoInfo implements Serializable {
 	@JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
 	@DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
 	private Date lastPlayTime;
+    private String nickName;
 
 
-	public void setVideoId(String videoId){
+    public void setVideoId(String videoId){
 		this.videoId = videoId;
 	}
 
@@ -299,4 +300,12 @@ public class VideoInfo implements Serializable {
 	public String toString (){
 		return "视频ID:"+(videoId == null ? "空" : videoId)+"，上传者ID:"+(userId == null ? "空" : userId)+"，视频名称:"+(videoName == null ? "空" : videoName)+"，封面路径:"+(videoCover == null ? "空" : videoCover)+"，一级分区ID:"+(pCategoryId == null ? "空" : pCategoryId)+"，二级分区ID:"+(categoryId == null ? "空" : categoryId)+"，标签(英文逗号分隔):"+(tags == null ? "空" : tags)+"，简介:"+(introduction == null ? "空" : introduction)+"，时长(秒):"+(duration == null ? "空" : duration)+"，播放量:"+(playCount == null ? "空" : playCount)+"，点赞数:"+(likeCount == null ? "空" : likeCount)+"，投币数:"+(coinCount == null ? "空" : coinCount)+"，收藏数:"+(collectCount == null ? "空" : collectCount)+"，评论数:"+(commentCount == null ? "空" : commentCount)+"，弹幕数:"+(bulletCommentCount == null ? "空" : bulletCommentCount)+"，是否允许发评论(0否1是):"+(allowComment == null ? "空" : allowComment)+"，是否允许发弹幕(0否1是):"+(allowBulletComment == null ? "空" : allowBulletComment)+"，是否推荐 0未推荐 1已推荐:"+(recommendType == null ? "空" : recommendType)+"，创建时间:"+(createTime == null ? "空" : DateUtil.format(createTime, DateTimePatternEnum.YYYY_MM_DD_HH_MM_SS.getPattern()))+"，最后更新时间:"+(lastUpdateTime == null ? "空" : DateUtil.format(lastUpdateTime, DateTimePatternEnum.YYYY_MM_DD_HH_MM_SS.getPattern()))+"，最后播放时间:"+(lastPlayTime == null ? "空" : DateUtil.format(lastPlayTime, DateTimePatternEnum.YYYY_MM_DD_HH_MM_SS.getPattern()));
 	}
+
+    public void setNickName(String nickName) {
+        this.nickName = nickName;
+    }
+
+    public String getNickName() {
+        return nickName;
+    }
 }

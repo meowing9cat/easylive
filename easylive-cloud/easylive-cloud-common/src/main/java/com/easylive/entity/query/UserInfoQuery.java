@@ -1,6 +1,8 @@
 package com.easylive.entity.query;
 
 
+import java.util.List;
+
 /**
  * 用户信息参数
  */
@@ -95,6 +97,8 @@ public class UserInfoQuery extends BaseParam {
 	private String lastLoginTimeStart;
 
 	private String lastLoginTimeEnd;
+
+    private List<String> userIdList;
 
 
 	public void setUserId(String userId){
@@ -295,4 +299,11 @@ public class UserInfoQuery extends BaseParam {
 		return this.lastLoginTimeEnd;
 	}
 
+    public void setUserIdList(List<String> userIdList) {
+        this.userIdList = userIdList;
+    }
+
+    public List<String> getUserIdList() {
+        return userIdList;
+    }
 }
