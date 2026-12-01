@@ -24,7 +24,7 @@ public class ProcessUtils {
         try {
             //判断操作系统
             if (osName.contains("win")) {
-                process = Runtime.getRuntime().exec(cmd);
+                process = Runtime.getRuntime().exec(new String[]{"cmd.exe", "/c", cmd});
             } else {
                 process = Runtime.getRuntime().exec(new String[]{"/bin/sh", "-c", cmd});
             }
@@ -46,7 +46,7 @@ public class ProcessUtils {
             return result;
         } catch (Exception e) {
             logger.error("执行命令失败cmd{}失败:{} ", cmd, e.getMessage());
-            throw new BusinessException("视频转换失败");
+            throw new BusinessException("文件处理失败");
         } finally {
             if (null != process) {
                 ProcessKiller ffmpegKiller = new ProcessKiller(process);

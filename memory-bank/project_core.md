@@ -1,0 +1,316 @@
+# EasyLive 项目核心（Project Core）
+
+> 半静态信息：项目定位、技术栈、架构、约定、数据模型。动态进度见 `session_state.md`。
+> 最后更新：2026-12-01
+
+## 1. 项目简介
+
+EasyLive 是一套微服务架构的视频网站，覆盖「视频浏览播放 + 互动社交 + UP 主创作中心 + 管理后台审核运维」的完整内容生态。
+
+- 目标主链路：分片上传 → 合并 → FFmpeg 转码 HLS（m3u8 + ts）→ 审核 → 发布 → 播放（进度/历史/播放量）→ 搜索
+- 互动：评论（一级/二级）、弹幕（滚动/顶部/底部）、点赞、投喂硬币、收藏、关注
+- 个人中心：投稿管理、合集、播放历史、消息通知、数据统计
+- 管理后台：分类运维、投稿审核、数据看板
+- 两套前端：用户端（`easylive-front-web`）、管理端（`easylive-front-admin`）
+
+## 2. 仓库结构与权威资料
+
+```
+e:\workspace\easylive\
+├─ AGENTS.md                  # 工作区规则（权威约定，中文）
+├─ .clinerules\memory-bank.md # Memory Bank 维护规则
+├─ easylive-cloud\            # 后端聚合工程（groupId com.easylive.cloud，version 1.0）
+│  ├─ easylive-cloud-base     # Constants、ResponseVO、PaginationResultVO、BusinessException、JsonUtils/StringTools、ResponseCodeEnum
+│  ├─ easylive-cloud-common   # PO/Query/DTO、Redis(RedisUtils/RedisComponent)、ES(EsConfiguration/EsSearchComponent)、ABaseController、全局异常
+│  ├─ easylive-cloud-gateway  # Spring Cloud Gateway，路由 /web /admin /file /interact
+│  ├─ easylive-cloud-web      # 账号、视频、分P、合集、关注、播放历史、统计
+│  ├─ easylive-cloud-admin    # 分类管理（仅 category_info）
+│  ├─ easylive-cloud-interact # 评论、弹幕、行为、消息
+│  └─ easylive-cloud-resource # 分片上传/取消、图片上传、分片合并、FFmpeg 转 HLS、转码队列消费
+└─ easylive-front\
+   ├─ easylive-front-web      # 用户端 SPA（Vue 3 + Vite 脚手架）
+   └─ easylive-front-admin    # 管理端 SPA（同上）
+```
+
+- 端口：gateway `7071`、admin `7070`、web `7072`、interact `7073`、resource `7074`。
+- 根目录 `.gitignore` 忽略 `project-folder/`、`target/`、`node_modules/`、`dist/`、`*.log`、`AGENTS.md`、`Naocs配置文件参考.docx`。
+
+## 3. 技术栈
+
+| 层次 | 技术 |
+| --- | --- |
+| 语言/构建 | Java（**运行/开发环境 JDK 21**；POM `maven.compiler.source/target=1.8` 尚未调整），Maven 多模块 |
+| 微服务 | Spring Boot 2.7.18、Spring Cloud 2021.0.6、Spring Cloud Alibaba 2021.0.5.0 |
+| 注册/配置 | Nacos 2.x（`127.0.0.1:8848`），`spring-cloud-starter-bootstrap` 提前加载 `bootstrap.yml` |
+| 网关 | Spring Cloud Gateway 3.1.9（WebFlux） |
+| 服务调用 | OpenFeign（版本交由 `spring-cloud-dependencies` 管理，已移除 2.2.2.RELEASE 覆盖）+ feign-okhttp 10.2.0 + LoadBalancer |
+| 分布式事务 | Seata 1.6.1（依赖已声明，代码尚未接入） |
+| 持久层 | MyBatis Starter 1.3.2 + MySQL Connector 8.0.23，手写 XML |
+| 缓存 | Spring Data Redis（Lettuce），JSON 序列化 |
+| 搜索 | spring-boot-starter-data-elasticsearch（`es.version=3.3.2`），代码用 `RestHighLevelClient` |
+| 其他 | fastjson 1.2.83、commons-lang3 3.4、commons-codec 1.9、commons-io 2.5、commons-csv 1.2、okhttp 4.12.0（含 okhttp-sse）、aspectjweaver 1.9.3、lombok 1.18.30、easy-captcha 1.6.2、nashorn-core 15.4、logback 1.2.10 |
+| 前端 | Vue 3.5、Vite 8、Pinia 4、vue-router 5、`vite-plugin-vue-devtools`；Node `^22.18.0 \|\| >=24.12.0` |
+| 前端待装 | `element-plus`、`axios`、`mitt`、`sass`（AGENTS.md 要求） |
+
+前端现状：两套都是 `npm create vue@latest` 脚手架（HelloWorld + counter store，路由 `/`、`/about`），`vite.config.js` 只有 `vue()` + `vueDevTools()` + `@ -> ./src`，**无 proxy、无端口配置**，默认都占 5173。
+
+## 4. 系统架构
+
+```
+                    ┌────────────────────────────┐
+ 浏览器/前端 ───────▶│ easylive-cloud-gateway     │  7071
+ (web/admin SPA)    │  Nacos + Spring Cloud GW   │
+                    └─────────────┬──────────────┘
+          /web/**  /admin/**  /file/**  /interact/**   （均 StripPrefix=1）
+      ┌──────────────┬──────────────┬──────────────┬──────────────┐
+      ▼              ▼              ▼              ▼
+ easylive-cloud  easylive-cloud  easylive-cloud  easylive-cloud
+     -web            -admin        -resource        -interact
+  7072 用户/视频   7070 分类      7074 文件/转码    7073 互动
+      └──────────────┴──────────────┴──────────────┘
+                     ▼              ▼              ▼
+                   MySQL          Redis       Elasticsearch
+                               缓存/token/队列   easylive_video 索引
+```
+
+**模块依赖**
+
+```
+easylive-cloud-base（无内部依赖）
+   ▲
+easylive-cloud-common → base        （web/admin/interact/resource 只依赖 common）
+easylive-cloud-gateway → base       （只用 Constants/ResponseVO/JsonUtils/BusinessException）
+```
+
+- 网关**不能**引 `spring-boot-starter-web`（WebFlux 冲突）；`common` 里有它，所以网关不依赖 common。网关需要读 Redis 时用 `spring-boot-starter-data-redis-reactive`（`ReactiveStringRedisTemplate`）。
+- 包根统一 `com.easylive`，Mapper 扫描 `@MapperScan("com.easylive.mappers")`，启动类 `EasyliveCloud{Web|Admin|Interact|Resource|Gateway}RunApplication`。
+
+**数据边界（强约束，来自 AGENTS.md）**
+
+| 服务 | 可访问的表 |
+| --- | --- |
+| admin | `category_info` |
+| web | `user_info`、`video_info`、`video_info_post`、`video_part_info`、`video_part_info_post`、`user_focus`、`user_video_series`、`user_video_series_video`、`video_play_history`、`statistics_info`、`sys_setting` |
+| interact | `video_bullet_comment`、`video_comment`、`user_action`、`user_message` |
+
+- 只能在本服务可访问的表之间联表；访问他域必须 Feign 调 `/inner/**` 内部接口。
+- 跨域读取靠冗余列：`video_comment.video_user_id`、`user_action.video_user_id`、`video_part_info.user_id`、`user_video_series_video.user_id`。
+- `category_info` 只有 admin 可写；web 读 Redis 分类缓存 `easylive:category:list`，不建自己的 category mapper。
+- **`sys_setting` 不建表**：系统设置存 Redis `easylive:sysSetting`（`SysSettingDto`，`Constants.REDIS_KEY_SYS_SETTING`），由 web 用 `RedisComponent.getSysSetting/saveSysSetting` 读写；`数据库表.docx` 里本来就没有该表。
+
+**网关路由**（`easylive-cloud-gateway/src/main/resources/bootstrap.yml`）
+
+| id | 断言 | 目标 | 过滤器 |
+| --- | --- | --- | --- |
+| web | `Path=/web/**` | `lb://easylive-cloud-web` | `StripPrefix=1` |
+| admin | `Path=/admin/**` | `lb://easylive-cloud-admin` | `StripPrefix=1`、`AdminFilter` |
+| resource | `Path=/file/**` | `lb://easylive-cloud-resource` | `StripPrefix=1` |
+| interact | `Path=/interact/**` | `lb://easylive-cloud-interact` | `StripPrefix=1` |
+
+- `AdminFilter`（admin 路由）：路径含 `/account/` 直接放行（验证码/登录）；token 来源——路径含 `/file` 时从 Cookie `Constants.TOKEN_ADMIN`（adminToken）取，否则从请求头 `token` 取；用 `ReactiveStringRedisTemplate.hasKey(Constants.REDIS_KEY_TOKEN_ADMIN_INFO + token)` 校验，不存在则返回 `status=error, code=901(登录超时)` 的 JSON，不转发下游。`/file` 分支为 admin 未来文件接口预留（admin 路由 `/admin/file/**` 经 StripPrefix 后为 `/file/...`），resource 路由不挂该过滤器。
+- `GatewayGlobalRequestFilter`（`AbstractGatewayFilterFactory`，命中 `inner` 返回 403）尚未挂到任何路由，启用时需在 filters 中声明。
+- 网关异常统一由 `GatewayExceptionHandler`（`WebExceptionHandler`，`@Order(-1)`）转 JSON。
+
+**跨服务调用与消息通知**
+
+- web/admin/interact/resource 启动类都开了 `@EnableFeignClients`；内部路径统一带 `inner`（`Constants.PATH_INNER` = `/inner`）。
+- 目前唯一的 `@FeignClient`：resource 的 `com.easylive.api.consumer.VideoClient`（`name = Constants.SERVER_NAME_WEB`），方法 `@PostMapping(PATH_INNER + "/video/transferVideoPart4Db")`，参数为 `@RequestParam videoId/uploadId/userId` + `@RequestBody VideoPartInfoPost`，对应 web 的 `VideoInfoApi`。内部接口不经网关；`@RequestParam` 与 `@RequestBody` 混用时服务端签名必须一一对应。
+- 消息通知的既定决策：**admin 与 interact 都会产生消息通知**，两处的 `UserMessageOperationAspect` 都保留并各自实现。
+  - `user_message` 表归属 interact，admin 侧产生消息（如审核结果通知）时**不得直写该表**，需通过 Feign 调 interact 的内部接口落库。
+  - interact 侧的消息（点赞/收藏/评论/投币）在其自身服务内直接写 `user_message`。
+  - `@RecordUserMessage` 注解 + `UserMessageOperationAspect` 目前都还是 TODO 空壳。
+
+**配置体系**
+
+每个服务只有 `src/main/resources/bootstrap.yml`（`spring.application.name` + Nacos 地址 + `shared-configs`），业务配置全在 Nacos，dataId = `<application.name>-<profile>.yml`（group `DEFAULT_GROUP`，无 namespace），仓库内**没有 `application.yml`、没有端口定义**。
+
+Nacos 需要提供的键：`server.port`、`spring.datasource.*`、`spring.redis.*`、`project.folder`（参考 `E:/workspace/easylive/project-folder`，必须正斜杠）、`admin.account`/`admin.password`（参考 `admin`/`admin123`）、`showFFmegLog`（默认 true）、`es.host.port`（默认 `127.0.0.1:9200`）、`es.index.video.name`（默认 `easylive_video`）。
+
+## 5. 工程约定（写代码必须遵循）
+
+### 5.1 分层与模板
+
+```
+controller/      XxxController extends ABaseController，@RestController + @RequestMapping("/xxx") + @Validated
+                 所有接口方法一律 @PostMapping，返回 ResponseVO
+service/         XxxService（接口）
+service/impl/    XxxServiceImpl implements XxxService，@Service("xxxService")
+mappers/         XxxMapper<T,P> extends BaseMapper<T,P>（额外 selectByXxx/updateByXxx/deleteByXxx）
+resources/com/easylive/mappers/XxxMapper.xml   # 与 Mapper 接口同 namespace
+entity/po/       表实体，放 easylive-cloud-common，字段与列一一对应
+entity/query/    XxxQuery extends BaseParam（条件、xxxFuzzy、xxxList、orderBy、simplePage）
+entity/dto|vo/  传输对象，放 common
+component/      跨服务复用组件（RedisComponent、EsSearchComponent）
+task/           定时任务（ExecuteQueueTask、SysTask）
+```
+
+- 常量统一放 `easylive-cloud/easylive-cloud-base/src/main/java/com/easylive/entity/constants/Constants.java`（AGENTS.md 写的 `com/easylive/base/entity/constants/` 是笔误）。
+- 新增实体（PO/Query/DTO/VO）一律放 `easylive-cloud-common`。
+- 编写完成后不需要编译；不影响功能时不必处理缩进（Tab/空格混用是现状）。
+
+### 5.2 Query 与分页
+
+`BaseParam` 提供 `pageNo`（默认 1）、`pageSize`、`orderBy`、`simplePage`。服务层分页模板：
+
+```java
+int count = this.findCountByParam(param);
+int pageSize = param.getPageSize() == null ? PageSize.SIZE15.getSize() : param.getPageSize();
+SimplePage page = new SimplePage(param.getPageNo(), count, pageSize);
+param.setSimplePage(page);
+List<X> list = this.findListByParam(param);
+return new PaginationResultVO(count, page.getPageSize(), page.getPageNo(), page.getPageTotal(), list);
+```
+
+- XML 用 `limit #{query.simplePage.start},#{query.simplePage.end}`。
+- 多条件 update/delete 前必须调 `StringTools.checkParam(param)`，防全表更新。
+
+### 5.3 Mapper XML 模板
+
+`<mapper namespace="com.easylive.mappers.XxxMapper">` 内固定包含：`base_result_map`（驼峰↔下划线）、`base_column_list`（带 `x.` 前缀）、`base_condition_filed`（逐字段 `<if>` 等值）、`query_condition`（`<where>` + 模糊/区间/`in`）、`selectList`、`selectCount`、`insert`、`insertOrUpdate`、`insertBatch`、`insertOrUpdateBatch`、`updateByParam`、`deleteByParam`，以及按主键/唯一键命名的 `selectByXxx`/`updateByXxx`/`deleteByXxx`。
+
+时间条件统一 `str_to_date(#{query.xxxTime}, '%Y-%m-%d')`（精确到秒用 `'%Y-%m-%d %H:%i:%s'`）；保留字 `time`、`text` 必须加反引号。
+
+### 5.4 统一响应与异常
+
+- `ResponseVO{status, code, info, data}`：成功 `status="success"`、`code=200`；失败 `status="error"`。现有代码大量使用裸泛型 `ResponseVO`，新接口保持一致即可。
+- `ABaseController` 提供 `getSuccessResponseVO`、`getBusinessErrorResponseVO`、`getServerErrorResponseVO`、`getIpAddr()`（X-Forwarded-For → X-Real-IP → remoteAddr）、`getUserInfoRedis()`。
+- `BusinessException` 未给 code 时按 600 返回；`ResponseCodeEnum` 覆盖 200/404/500/503/600/601/603/901(登录超时) 等。
+- 服务内兜底：`AGlobalExceptionHandlerController`（`@RestControllerAdvice`）——参数错误 600、主键冲突 601、其它 500。
+
+### 5.5 鉴权与登录态
+
+- 登录成功生成 UUID token，写 Redis `easylive:token:userInfo:{token}` → `UserInfoRedisDto`（userId、nickName、avatar、coin、fansCount、focusCount、token、expireAt），TTL 3 天（`Constants.LOGIN_TOKEN_EXPIRE`）。
+- 前端在请求头 `token` 携带；`ABaseController.getUserInfoRedis()` 取当前用户，取不到返回 `null`。
+- `@GlobalInterceptor` 注解目前是空壳，登录强制校验尚未实现；interact 未来复用同一 token 体系。
+- `autoLogin`：剩余不足 1 天时重新生成 token 并续期（旧 token 不主动删）。
+- 验证码：`ArithmeticCaptcha(100,42)`，答案存 `easylive:checkCode:{token}`，5 分钟有效，校验后无论成败都删除。
+- 密码：`DigestUtils.md5Hex` 直接存库（无盐）；注册正则 `Constants.REGEX_EMAIL` / `REGEX_PASSWORD`（6-16 位字母+数字）；`userId` 为 10 位随机串。
+- 管理端：登录沿用验证码流程，账号密码与配置 `admin.account`/`admin.password`（默认 `admin`/`admin123456`）直接比较（不加密、不查库），成功生成 UUID token 写 Redis `easylive:token:adminInfo:{token}` → 管理员账号（TTL 3 天），接口返回 token 字符串并写入 Cookie（`Constants.TOKEN_ADMIN="adminToken"`，path=`/`，maxAge=token 秒数）；网关 `AdminFilter` 一般从请求头 `token` 取，路径含 `/file` 时改从 Cookie 取（admin 后续的文件接口经 StripPrefix 后即 `/file/...`），未登录返回 code 901。当前 admin 还没有文件相关接口，该分支属预留。
+
+### 5.6 Redis 模式
+
+`RedisUtils`（`com.easylive.redis`，`RedisTemplate` + JSON 序列化，配置在 `RedisConfig`），业务封装在 `RedisComponent`：
+
+| Key | 值 | TTL |
+| --- | --- | --- |
+| `easylive:checkCode:{checkCodeToken}` | 验证码答案 | 5 分钟 |
+| `easylive:token:userInfo:{token}` | `UserInfoRedisDto` | 3 天 |
+| `easylive:token:adminInfo:{token}` | 管理员账号（String） | 3 天 |
+| `easylive:category:list` | 二级树 `List<CategoryInfo>`（一级带 `children`） | 不过期，admin 写操作后整体重建 |
+| `easylive:sysSetting` | `SysSettingDto`（registerCoinCount=10、postVideoCoinCount=5、videoSize=20MB、videoPcount=10），替代 `sys_setting` 表；读不到时按默认值创建并写回 | 不过期 |
+| `easylive:uploadFile:{userId}{uploadId}` | `UploadFileDto`（fileName、chunks、uploadedChunks、filePath、fileSize） | 1 天 |
+| `easylive:queue:videoPartTransfer` | list，待转码 `VideoPartInfoPost`（`lpushAll` 入队、`rpop` 出队） | 不过期 |
+| `easylive:queue:videoPartDel:{videoId}` | list，待删除分P目录（相对项目文件夹路径） | 7 天 |
+
+- `UploadFileDto.filePath` = `file/temp/YYYYMMDD/{userId}{uploadId}`，分片按 `1..N` 命名存于该目录；分片登记走 Lua 脚本（`updateUploadFileInfo`）原子累加 fileSize 并去重分片号。
+- 队列均为 Redis list，供 `ExecuteQueueTask` 消费；当前只有投稿接口写删除队列，消费方（审核搬家）尚未接。
+
+### 5.7 Elasticsearch 模式
+
+- 索引 `easylive_video`（`AppConfig.esIndexVideoName`），连接 `AppConfig.esHostPort`（默认 `127.0.0.1:9200`），`EsConfiguration` 构建 `RestHighLevelClient`。
+- web 启动时 `InitRun` 调 `createIndex()`：`videoName` 用 `ik_max_word`，`tags` 用自定义 `comma` pattern analyzer，其余字段 `index:false`（仅存储/排序）。**必须装 analysis-ik**。
+- `saveDoc`（不存在 index、存在 update）、`updateDoc`（反射取非空字段，忽略 createTime/lastUpdateTime）、`delDoc`。
+- `updateDocCount(videoId, field, count)` painless 脚本自增，白名单仅 `playCount / bulletCommentCount / collectCount`；`likeCount`/`coinCount`/`commentCount` 需整文档更新。
+- `search(highlight, keyword, orderType, pageNo, pageSize)`：`multi_match(videoName, tags)`，空关键词走 `match_all`，高亮标签 `<span class='highlight'>`，排序 `SearchOrderTypeEnum`（0 playCount / 1 createTime / 2 bulletCommentCount / 3 collectCount，默认 `_score`），结果转 `VideoInfo` 后按 userId 批量查 `user_info` 补 `nickName`，返回 `PaginationResultVO<VideoInfo>`。
+
+### 5.8 启动与媒体处理
+
+- web 的 `InitRun`（`ApplicationRunner`）启动自检：连 MySQL、`redisUtils.get("test")`、`createIndex()`，任一失败 `logger.error` + `System.exit(0)`（进程直接退出）。
+- admin/interact/resource 启动类：`@SpringBootApplication + @EnableDiscoveryClient + @EnableTransactionManagement + @MapperScan("com.easylive.mappers")`（resource 无 MapperScan，多 `@EnableAspectJAutoProxy`）。
+- `AppConfig.getProjectFolder()` 统一处理上传根目录（自动补 `/`）；常量 `Constants.M3U8=".m3u8"`、`Constants.TS=".ts"`、`Constants.IMAGE_THUMBNAIL_SUFFIX="_thumbnail.jpg"`。
+- 媒体工具：`FFmpegUtils`（getVideoInfoDuration/getVideoCodec/convertHevc2Mp4/convertVideo2Ts/createImageThumbnail）、`ProcessUtils`（执行外部进程，日志受 `showFFmegLog` 控制），已由 resource 调用。
+- 转码管线（resource）：`ExecuteQueueTask.@PostConstruct` 起单线程 `while(true)` 轮询 `REDIS_KEY_VIDEO_PART_TRANSFER_QUEUE`（`rpop`），队列为空或 `transferVideoPart` 返回 false 时 sleep 1500ms；`TransferFileComponent.transferVideoPart` 做「搬目录 file/temp → file/video → 分片合并成 temp.mp4（1MB 缓冲，合并后删分片）→ 取时长/大小 → HEVC 转 mp4 → 转 ts+m3u8 → 删源文件」，成功后 `filePath = 分P目录 + "/" + Constants.M3U8`，finally 里 Feign 回写 web。
+- resource 用了 `@Slf4j`，其 `pom.xml` 单独声明 `org.projectlombok:lombok`（provided，common 的 lombok 不会传递）。
+
+## 6. 数据模型
+
+数据库 `easylive`（MySQL 8，utf8mb4）；DDL 原文见根目录 `数据库表.docx`。Seata 用独立库 `seata`。共 **15 张表**，`sys_setting` 不建表（走 Redis）。
+
+| 表 | 服务 | 主键 | 关键唯一键 / 索引 | 说明 |
+| --- | --- | --- | --- | --- |
+| `user_info` | web | `user_id` varchar(10) 业务随机 | `uk_email`、`uk_nick_name` | 账号、硬币（`current_coin_count`/`total_coin_count`）、`status` 0 禁用 1 正常、`join_time`、最后登录 IP/时间 |
+| `user_focus` | web | `id` 自增 | `uk_follower_be_followed`、`idx_be_followed_user_id` | 关注关系，重复关注靠唯一键兜底 |
+| `user_video_series` | web | `series_id` 自增 | `idx_user_id` | 合集（`series_name`、`sort`） |
+| `user_video_series_video` | web | (`series_id`,`video_id`) | `idx_video_id` | 合集归属，`user_id` 冗余 |
+| `video_info` | web | `video_id` varchar(10) | `idx_user_id`/`idx_category_id`/`idx_pcategory_id`/`idx_create_time`/`idx_recommend_type`/`idx_last_play_time` | 正式视频；六个计数（play/like/coin/collect/comment/bulletComment）、`allow_comment`、`allow_bullet_comment`、`recommend_type` |
+| `video_info_post` | web | `video_id`（与正式表同 ID） | `idx_status`、`idx_update_time` | 投稿；`status` 状态机 |
+| `video_part_info` | web | `part_id` varchar(20) | `idx_video_id` | 正式分P；`file_path` 指向 m3u8、`part_index` 从 1 开始 |
+| `video_part_info_post` | web | `part_id` | `uk_upload_user (upload_id,user_id)`、`idx_video_id` | 上传中分P；`transfer_result` 0/1/2、`update_type` 0/1 |
+| `video_play_history` | web | (`user_id`,`video_id`) | `idx_video_id` | `part_id` 不在主键内，切 P 只更新进度 |
+| `statistics_info` | web | (`statistics_date`,`user_id`,`data_type`) | —— | 日期为 `yyyy-MM-dd` 字符串；dataType 1 播放/2 粉丝/3 点赞/4 投币/5 收藏/6 弹幕/7 评论；全局统计 userId 记 `all` |
+| `category_info` | admin | `category_id` 自增 | `idx_key_category_code`（唯一） | 两级：`p_category_id=0` 为一级 |
+| `video_comment` | interact | `comment_id` 自增 | `idx_video_id`/`idx_p_comment_id`/`idx_user_id`/`idx_top_type` | 两级评论（`p_comment_id=0` 为一级）、`video_user_id` 冗余作者、`img_path` 逗号分隔、`top_type`、`like_count`/`hate_count` |
+| `video_bullet_comment` | interact | `bullet_comment_id` 自增 | `idx_video_id`/`idx_part_id` | `time` 秒（保留字）、`mode` 0 滚动/1 顶部/2 底部、`color`、`text` |
+| `user_action` | interact | `action_id` 自增 | `uk_video_comment_type_user (video_id,comment_id,action_type,user_id)`、`idx_user_id`/`idx_video_user_id`/`idx_action_time` | `action_type` 0 评论赞/1 评论踩/2 视频赞/3 视频收藏/4 视频投币；`action_count` 投币 1~2；`video_user_id` 冗余 |
+| `user_message` | interact | `message_id` 自增 | `idx_receive_type`、`idx_receive_read` | `message_type` 0 系统/1 点赞/2 收藏/3 评论/4 投币；`extend_json`；`read_type` |
+
+**投稿状态机**（`video_info_post.status` = `VideoStatusEnum`）：0 TRANSFERRING 转码中 → 1 TRANSFER_FAIL 转码失败 / 2 PENDING_AUDIT 待审核 → 3 AUDIT_PASS 审核成功 / 4 AUDIT_FAIL 审核失败。
+分P `transfer_result` = `TransferResultEnum`（0 转码中 / 1 成功 / 2 失败）；分P `update_type` = `UpdateTypeEnum`（0 无更新 / 1 有更新）。
+审核通过时：`video_info_post` → `video_info`，`video_part_info_post` → `video_part_info`（同 `video_id`/`part_id`），写 ES，回写 status=3。
+
+**设计要点**
+
+1. **同 ID 双表**：post 表与正式表同主键，审核只是数据搬迁 + 状态流转，播放链接前后不变。
+2. **冗余列代替联表**：`video_comment.video_user_id`、`user_action.video_user_id`、`video_part_info.user_id`、`user_video_series_video.user_id`，写入时同步赋值。
+3. **计数三处对账**：`video_info.*_count`（MySQL）、ES 文档字段、明细表。以明细为准、定时任务回算。
+4. **无外键、无逻辑删除**：删视频需自行级联清分P、历史、合集归属、ES 文档，并 Feign 通知 interact。
+5. **ID 规则**：`user_id`/`video_id` 为 10 位随机串，`part_id` 20 位、`upload_id` 15 位，其余自增；不要假设 ID 是数字。
+6. **枚举现状**：`com.easylive.entity.enums` 有 `ResponseCodeEnum`(base)、`DateTimePatternEnum`、`UserStatusEnum`、`SearchOrderTypeEnum`、`VideoOrderTypeEnum`、`VideoStatusEnum`、`TransferResultEnum`、`UpdateTypeEnum`；**没有** `UserActionTypeEnum`，写互动逻辑前可自行补。
+7. **状态一律用枚举**：视频状态、分P转码状态、分P更新状态禁止再写魔法数字。DB 字段仍是 `Integer`，写库用 `XxxEnum.XXX.getStatus()/getTransferResult()/getUpdateType()`，读库用 `getByStatus/getByTransferResult/getByUpdateType` 转枚举后 `==` 比较（与 `UserStatusEnum` 用法一致）。
+
+## 7. 构建、运行与前置依赖
+
+```powershell
+cd e:\workspace\easylive\easylive-cloud
+mvn -DskipTests clean install
+mvn -pl easylive-cloud-gateway -am spring-boot:run    # 同理 -web / -admin / -interact / -resource
+
+cd e:\workspace\easylive\easylive-front\easylive-front-web    # npm install; npm run dev -- --port 5173
+cd e:\workspace\easylive\easylive-front\easylive-front-admin  # npm install; npm run dev -- --port 5174
+```
+
+- 也可用 IDEA 直接跑各 `EasyliveCloud*RunApplication`；各服务 POM 配了 `spring-boot-maven-plugin` 2.2.6.RELEASE + `mainClass`。
+- 启动顺序：MySQL → Redis → Nacos → Seata → ES → admin/web/interact/resource → gateway → 前端。
+- 前置依赖：Nacos 2.x（8848）、MySQL 8.x、Redis、Elasticsearch 7.x + analysis-ik、FFmpeg（在 PATH）、Node ≥ 22.18、**JDK 21**。
+
+## 8. 已知坑与工具约束
+
+1. **JDK**：环境为 21；POM 编译目标仍是 1.8（可在 21 上编译运行）。若要用 21 语法（record/switch 表达式等），需先把 `maven.compiler.source/target` 改为 21 并验证 Lombok 1.18.30 / Spring Boot 2.7 兼容性。
+2. **没有测试**：`skipTests=true`，无 `src/test`；验证只能编译/启动/手工调接口，且 AGENTS.md 要求“编写完成后不需要编译”。
+3. **`InitRun` 会 `System.exit(0)`**：MySQL/Redis/ES 未就绪或 ES 缺 IK 插件时 web 直接退出，别误判为代码问题。
+4. **common 不能被 gateway 依赖**：common 引了 `spring-boot-starter-web`，会与 WebFlux 冲突。
+5. **Mapper XML 位置**：`src/main/resources/com/easylive/mappers/`，namespace 必须与接口全限定名一致。
+6. **Mapper 泛型**：`interface XxxMapper<T,P> extends BaseMapper<T,P>`，Service 字段写 `XxxMapper<Xxx, XxxQuery>`。
+7. **时间字段**：PO 上 `@JsonFormat(pattern="yyyy-MM-dd HH:mm:ss", timezone="GMT+8")` + `@DateTimeFormat`；XML 条件用 `str_to_date`。
+8. **编码与风格**：全项目 UTF-8、中文注释；Tab/空格混用属现状，不影响功能就不必整理。
+9. **`Constants` 路径**：实际在 `com/easylive/entity/constants/`，AGENTS.md 里的 `com/easylive/base/entity/constants/` 是笔误。
+10. **前端未接后端**：无 axios/请求封装/proxy、无 Element Plus；两套脚手架默认同端口 5173，需 `--port` 区分。
+11. **命令环境不稳**：该 Windows 环境里 `run_commands` 极易挂起且常拿不到输出（`Get-ChildItem` 实测无回显）。判断文件是否存在用 `read_files`：`ENOENT`=不存在，`Path is not a file`=目录/不可读，返回内容=存在。命令只用短小、非交互的写法。
+12. **`search_codebase` 只索引约 160 个文件**，POM/XML 常搜不到；精确内容一律 `read_files`。
+13. **转码队列会空转**：分片没传完时 `transferVideoPart` 把任务塞回队列并返回 false，线程睡 1.5s 后继续，所以「上传 → 投稿」期间队列里会反复出现同一任务，属预期行为。
+14. **`file_path` 存的是 m3u8 相对路径**（`file/video/YYYYMMDD/{userId}{uploadId}/.m3u8`，FFmpeg 输出的文件名就是 `Constants.M3U8`）；要分P目录就从最后一个 `/` 截断。改文件名需同时改 `FFmpegUtils`。
+15. **投稿接口只操作上传表**：删除分P只删 `video_part_info_post` 记录、与正式表比对差异，审核搬家与删除队列消费都还没实现，post-only 的历史分P不会被清理。
+
+## 9. 已实现接口（后端）
+
+| 服务 | 接口 | 说明 |
+| --- | --- | --- |
+| admin | `POST /account/getCheckCode` | 管理员登录验证码（与 web 同机制） |
+| admin | `POST /account/login` | 验证码 + 配置账号密码校验，写 Redis token，返回 token 字符串 |
+| admin | `POST /category/getCategory` | 查全部分类（数据库原始列表） |
+| admin | `POST /category/saveCategory` | 新增（`sort=max+1`）或修改，校验编码唯一，成功后重建分类缓存 |
+| admin | `POST /category/delCategory` | 删除分类及其全部二级分类，重建缓存 |
+| admin | `POST /category/changeSort` | 按逗号分隔 id 顺序重排（批量 SQL），重建缓存 |
+| web | `POST /account/getCheckCode` | 返回 `checkCodeToken` + `checkCodeBase64` |
+| web | `POST /account/register` | 校验验证码 → 邮箱/密码/昵称唯一 → 写库（初始硬币 10，TODO 改读 Redis 系统设置） |
+| web | `POST /account/login` | 校验验证码/密码/状态 → 写 Redis token，更新最后登录 IP/时间 |
+| web | `POST /account/autoLogin` | 取 token 用户，临近过期自动续期 |
+| web | `POST /uCenter/postVideo` | 投稿（新增/修改）：分P数量校验、状态校验、删除分P比对、入转码/删除队列 |
+| web(inner) | `POST /inner/video/transferVideoPart4Db` | 转码回调：写分P转码结果，按同视频分P汇总决定视频 status（1 / 仍转码中 / 2） |
+| resource | `POST /getUploadId` | 申请分片上传ID，创建 `file/temp/YYYYMMDD/{userId}{uploadId}` |
+| resource | `POST /uploadChunk` | 上传单个分片（分片大小按 `upload.chunk.size`、整文件按系统设置限制） |
+| resource | `POST /delUploadVideoPart` | 取消上传：先删 Redis 上传信息，再删临时目录 |
+| resource | `POST /uploadImage` | 上传图片到 `file/cover/YYYYMMDD/`，可选生成缩略图，返回相对 `file/` 的路径 |
+
+其余 Service（video、videoPart、videoInfoPost、series、focus、history、statistics、comment、bulletComment、action、message）只有生成的 CRUD 方法，**未暴露 Controller**。经网关访问路径加前缀：`/web/...`、`/admin/...`、`/interact/...`、`/file/...`；`/inner/**` 只走服务间 Feign，不经网关。
+

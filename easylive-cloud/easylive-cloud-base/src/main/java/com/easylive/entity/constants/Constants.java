@@ -1,7 +1,7 @@
 package com.easylive.entity.constants;
 
 public class Constants {
-    public static final String PATH_INNER = "inner";
+    public static final String PATH_INNER = "/inner";
     public static final String IMAGE_THUMBNAIL_SUFFIX = "_thumbnail.jpg";
     public static final String TS = ".ts";
     public static final String M3U8 = ".m3u8";
@@ -12,12 +12,24 @@ public class Constants {
     public static final String REDIS_KEY_PREFIX = "easylive:";
     public static final String REDIS_KEY_CHECK_CODE = REDIS_KEY_PREFIX + "checkCode:";
     public static final String REDIS_KEY_TOKEN_USER_INFO = REDIS_KEY_PREFIX + "token:userInfo:";
+    public static final String REDIS_KEY_TOKEN_ADMIN_INFO = REDIS_KEY_PREFIX + "token:adminInfo:";
+
+    /**
+     * 管理员登录 token 的 Cookie 名称（文件访问无法携带请求头时使用）
+     */
+    public static final String TOKEN_ADMIN = "adminToken";
 
     /**
      * 时间常量（单位：毫秒）
      */
     public static final long ONE_MINUTE_MILLISECOND = 60 * 1000L;
     public static final long ONE_DAY_MILLISECOND = 24 * 60 * ONE_MINUTE_MILLISECOND;
+    public static final long ONE_WEEK_MILLISECOND = 7 * ONE_DAY_MILLISECOND;
+
+    /**
+     * 1MB 的字节数（文件大小限制换算用）
+     */
+    public static final long ONE_MB = 1024 * 1024L;
 
     /**
      * 校验邮箱、密码的正则
@@ -44,5 +56,62 @@ public class Constants {
      * 分类缓存 key（二级树结构，不自动过期）
      */
     public static final String REDIS_KEY_CATEGORY_LIST = REDIS_KEY_PREFIX + "category:list";
+
+    /**
+     * 系统设置缓存 key（不自动过期）
+     */
+    public static final String REDIS_KEY_SYS_SETTING = REDIS_KEY_PREFIX + "sysSetting";
+
+    /**
+     * 分片上传信息缓存 key（后面拼 用户ID + 上传ID）
+     */
+    public static final String REDIS_KEY_UPLOAD_FILE_INFO = REDIS_KEY_PREFIX + "uploadFile:";
+
+    /**
+     * 待转码分P队列 key（全局队列，不自动过期）
+     */
+    public static final String REDIS_KEY_VIDEO_PART_TRANSFER_QUEUE = REDIS_KEY_PREFIX + "queue:videoPartTransfer";
+
+    /**
+     * 待删除分P队列 key（后面拼 视频ID，7天过期）
+     */
+    public static final String REDIS_KEY_VIDEO_PART_DEL_QUEUE = REDIS_KEY_PREFIX + "queue:videoPartDel:";
+
+    /**
+     * 上传文件目录（相对项目文件夹）
+     */
+    public static final String FILE_FOLDER = "file/";
+    public static final String FILE_FOLDER_TEMP = FILE_FOLDER + "temp/";
+    public static final String FILE_FOLDER_COVER = FILE_FOLDER + "cover/";
+    /**
+     * 视频分P目录（相对项目文件夹，转码后存放 m3u8 与 ts 分片）
+     */
+    public static final String FILE_FOLDER_VIDEO = FILE_FOLDER + "video/";
+
+    /**
+     * 分片合并后的视频文件名（转码完成后删除）
+     */
+    public static final String VIDEO_TEMP_FILE = "temp.mp4";
+
+    /**
+     * HEVC 转 mp4 后的视频文件名（转码完成后删除）
+     */
+    public static final String VIDEO_HEVC2MP4_FILE = "hevc2mp4.mp4";
+
+    /**
+     * 合并分片时的读取缓冲区大小（字节）
+     */
+    public static final int FILE_READ_BUFFER_SIZE = 1024 * 1024;
+
+    /**
+     * 视频ID长度、分P ID长度
+     */
+    public static final int VIDEO_ID_LENGTH = 10;
+    public static final int PART_ID_LENGTH = 20;
+
+    /**
+     * 服务名称
+     * */
+    public static final String SERVER_NAME_WEB = "easylive-cloud-web";
 }
 

@@ -16,7 +16,10 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 import reactor.core.publisher.Mono;
 
+import javax.validation.ConstraintViolation;
+import javax.validation.ConstraintViolationException;
 import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Order(-1)
@@ -50,12 +53,19 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
                 responseVO.setCode(ResponseCodeEnum.CODE_503.getCode());
                 responseVO.setInfo(ResponseCodeEnum.CODE_503.getMsg());
                 return responseVO;
-            } else {
+            }else {
                 responseVO.setCode(responseStatusException.getStatus().value());
                 responseVO.setInfo(ResponseCodeEnum.CODE_500.getMsg());
                 return responseVO;
             }
-            //业务异常
+        } else if (throwable instanceof ConstraintViolationException) {
+            ConstraintViolationException violationEx = (ConstraintViolationException) throwable;
+            String msg = violationEx.getConstraintViolations().stream()
+                    .map(ConstraintViolation::getMessage)
+                    .collect(Collectors.joining(";"));
+            responseVO.setCode(ResponseCodeEnum.CODE_600.getCode());
+            responseVO.setInfo(msg);
+            return responseVO;
         } else if (throwable instanceof BusinessException) {
             BusinessException exception = (BusinessException) throwable;
             responseVO.setCode(exception.getCode());

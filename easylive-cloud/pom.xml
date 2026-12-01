@@ -35,7 +35,6 @@
         <springboot.version>2.7.18</springboot.version>
         <spring-cloud.version>2021.0.6</spring-cloud.version>
         <spring-cloud-alibaba.version>2021.0.5.0</spring-cloud-alibaba.version>
-        <spring-openfeign.version>2.2.2.RELEASE</spring-openfeign.version>
         <spring-cloud-gateway.version>3.1.9</spring-cloud-gateway.version>
 
         <mybatis.version>1.3.2</mybatis.version>
@@ -88,12 +87,6 @@
                 <version>${spring-cloud-alibaba.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.cloud</groupId>
-                <artifactId>spring-cloud-starter-openfeign</artifactId>
-                <version>${spring-openfeign.version}</version>
             </dependency>
 
             <!--网关-->

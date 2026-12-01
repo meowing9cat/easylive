@@ -20,6 +20,5 @@ logs/
 .DS_Store
 Thumbs.db
 
-# 忽略开发参考
-AGENTS.md
+# 其它
 Naocs配置文件参考.docx

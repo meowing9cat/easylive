@@ -149,4 +149,12 @@ public class VideoPartInfoPostServiceImpl implements VideoPartInfoPostService {
 	public Integer deleteVideoPartInfoPostByUploadIdAndUserId(String uploadId, String userId) {
 		return this.videoPartInfoPostMapper.deleteByUploadIdAndUserId(uploadId, userId);
 	}
+
+	/**
+	 * 根据VideoId统计分P总时长（秒）
+	 */
+	@Override
+	public Integer findSumDurationByVideoId(String videoId) {
+		return this.videoPartInfoPostMapper.selectSumDurationByVideoId(videoId);
+	}
 }

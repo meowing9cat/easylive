@@ -516,4 +516,9 @@
 		select <include refid="base_column_list" /> from video_part_info_post v where upload_id=#{uploadId} and user_id=#{userId}
 	</select>
 
+	<!-- 根据VideoId统计分P总时长（分P时长相加，无分P时返回0）-->
+	<select id="selectSumDurationByVideoId" resultType="java.lang.Integer">
+		select ifnull(sum(v.duration), 0) from video_part_info_post v where v.video_id = #{videoId}
+	</select>
+
 </mapper>

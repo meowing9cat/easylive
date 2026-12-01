@@ -43,4 +43,10 @@ public interface VideoPartInfoPostMapper<T,P> extends BaseMapper<T,P> {
 	 T selectByUploadIdAndUserId(@Param("uploadId") String uploadId,@Param("userId") String userId);
 
 
+	/**
+	 * 根据VideoId统计分P总时长（秒）
+	 */
+	Integer selectSumDurationByVideoId(@Param("videoId") String videoId);
+
+
 }

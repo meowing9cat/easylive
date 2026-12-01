@@ -1,0 +1,111 @@
+完成gateway模块的AdminFilter，不拦截路径带有"/account"的方法，其它方法从请求头获取token，到redis中检查是否已登录，未登录则拦截
+
+现在你增加Constants.TOKEN_ADMIN常量，在admin模块管理员登陆方法中将token保存到Cookie
+在拦截器中，如果路径包含"/file"，从Cookie中获取token
+
+增加实体类sysSettingDto，所有属性有默认值
+属性包括：注册时获得的硬币数量（10），上传视频获得的硬币数量（5），单个分P文件大小限制（5（MB）），一个稿件分P数量限制（10）
+
+完成admin模块SysSettingController的getSysSetting和setSysSetting，维护系统设置
+getSysSetting在读取不到时按默认值创建对象并返回
+
+完成common包的GlobalInterceptor，有一个bool属性设置是否需要登录校验
+完成common包的GlobalOperationAspect，定义在方法前处理的方法作用于GlobalInterceptor标记的方法，从请求头中获取web应用登录用户token到redis中读取检查，未登录抛出901
+
+创建dto描述文件分片上传信息，保存上传id、文件名、分片数、当前上传完成分片数、相对项目文件夹的路径、文件大小（默认0，之后更新，先不管）
+
+RedisComponent新建方法保存分片上传信息
+参数：上传用户id，文件名，分片数
+生成上传id
+创建临时目录：项目文件夹（从配置读取，AppConfig的projectFolder）/file/temp/YYYYMMDD/用户id上传id拼接，如果不存在就创建文件夹
+日期格式使用common包内枚举类DateTimePatternEnum新增项
+保存信息到dto，保存到redis（键中要包含用户id上传id）
+返回上传id
+
+完成resource模块FileController的方法getUploadId
+参数：原始文件名，文件分片数量
+读取当前用户信息，调用redis方法保存上传信息和返回上传id
+
+在AppConfig增加配置，读取分片大小限制，给定默认值
+
+将UploadFileDto的uploadedChunks改成集合，记录已经上传的分片
+
+完成FileController的uploadChunk方法
+参数：分片文件，当前片编号，上传id
+读取当前用户信息，根据用户id和上传id读取redis中的上传信息，检查上传信息是否存在，检查当前片编号是否合法
+读取配置，检查当前分片大小是否超限
+读取redis中的系统设置，检查文件当前大小是否超过系统设置限制（这里可能会因为并发而仍然超过限制大小，不过每个分片都不大，再考虑请求频次，应该漏不了几个，后面合并的时候再检查吧）
+将分片保存到上传临时文件夹，名称为随机串，无需文件后缀名
+原子操作重命名分片文件名为当前片编号，无需文件后缀名
+lua：判断uploadedChunks中是否存在当前编号（有的话后面不做了），更新redis中的uploadedChunks、文件大小
+
+编写一个脚本保存到“测试脚本”文件夹，同时测试以下接口：
+localhost:7071/file/getUploadId
+localhost:7071/file/getUploadId
+要能够指定token，文件绝对路径，分片大小
+
+完成FileController内的delUploadVideoPart
+根据上传id和用户id获取redis内上传信息，检查是否存在
+删除redis缓存（我觉得这样更安全，防止删文件夹的时候有分片在转存，临时目录暂时不删也可以）
+删除上传临时目录及内部所有文件
+
+完成FileController的方法uploadImage
+参数：文件，是否需要创建缩略图（boolean）
+将文件保存到 项目文件夹/file/cover/YYYYMMDD/ 文件夹
+图片名称为 长度30的随机串.原后缀，用StringTools的getRandomString产生随机串
+如果需要缩略图，用FFmpegUtils的createImageThumbnail方法（在原文件夹生成 原文件名+后缀 的缩略图文件）
+返回相对于项目文件夹（文件部分）的路径 cover/YYYYMMDD/文件名 （因为用户只能访问到文件）
+
+RedisComponent的saveUploadFileInfo方法增加过期时间为一天
+
+RedisComponent增添方法
+addVideoPart2TransferQueue追加List<VideoPartInfoPost>到转码列表，不过期（lpushAll第三个参数填0）
+addVideoPart2DelQueue，参数：videoId、List<String> partPathList（分P文件相对于项目文件夹的路径），用videoId作为键的一部分区分队列，追加到redis（不知道什么时候能审核，但是应该不会太久，这个就7天过期吧）
+（getDelPartList，根据videoId获取它的待删分P
+cleanDelPartList，根据videoId删除它的待删分P在redis中的记录）（这两个审核通过的时候用）
+
+现已有resource模块consumer VideoClient
+在web模块provider包VideoInfoApi内实现transferVideoPart4Db（一个分P转码完成后的处理。其中参数的来源见下面）
+更新当前分P在数据库中的状态为转码成功（1）
+查询同视频的分P的状态，如果有转码失败的就将视频的状态置为转码失败（1），结束
+如果没用转码中的分P，说明视频转码完成。用封装在mapper.xml中的方法计算视频总时长（分P时长相加）并设置，状态设置为待审核（2），更新视频信息（这个不会有并发问题，总有一个是最后一个检查的）
+
+在resource模块的TransferFileComponent中增加方法transferVideoPart，返回值是boolean类型，表示有没有抓取到任务
+参数：VideoPartInfoPost
+从redis获取当前上传的信息，检查分片是否上传完成。如果否塞回队列，拿取下一个。如果所有任务扫了一遍都没有，返回一个false
+（检查文件总大小是否超出系统限制，如果是就抛异常（这里没办法做提醒了，可能得在前端检查文件大小，不然很不友好，前端得跟着管理后台的设置更新。或者容忍文件稍微大一点，这里不限制？我决定不限制））
+将分片复制到正式目录 项目文件夹/file/video/YYYYMMDD/userId+uploadId（从原先的临时目录里面截取从/YYYYMMDD起的后半段）
+删除原先的临时目录
+将分片合并成视频文件（一片一片分块读取），保存为同目录的temp.mp4，finally删除所有分片
+将分P时长、文件大小、文件路径、转码结果（成果）保存到updatePartPost（transferVideoPart4Db的参数）
+用FFmpegUtils的方法，完成对temp.mp4的操作。如果视频是HEVC格式，转为.mp4。将视频转为同目录的若干ts文件和m3u8文件，删除视频文件
+整个方法由try-catch-finally包裹，catch记录日志（@Slf4j，log.error）并且把updateFilePost的状态置为转码失败，finally调用VideoClient的transferVideoPart4Db
+
+在resource模块的ExecuteQueueTask中
+增加一个@PostConstruct方法，用ExecutorService创建一个线程，while(true)持续轮询
+{获取并删除一个转码任务（用RedisUtils的rpop），如果没获取到就sleep(1500)，之后重新进入循环
+调用transferVideoPart，如果返回了false说明没有转码好的任务则sleep(1500)}
+
+完成web模块UCenterPostVideoController的方法postVideo，用于投稿视频（新增或修改）
+参数：视频id（可空，非空表示修改），视频封面相对项目文件夹（文件部分）的路径，视频名称，所属一级分区id，所属二级分区id（可空，视频可以仅属于一级分区），标签，简介，是否允许发评论，是否允许发弹幕，String分P列表【用JsonUtils的convertJsonArray2List转为List<VideoPartInfoPost>。其中一定需要传的是part_name；不需要传的空属性有video_id，user_id，part_index（根据视频在列表中的顺序决定），file_path，file_size，duration，transfer_result（称转换状态，标记转码情况）（这几个转码完成的时候填写），update_type（称更新状态，后续审核时审核员看到分P是否是新的，新增或信息有修改的分P都是有更新（1），其它的是未更新（0））；仅新建时为空的属性是part_id；新建时（修改稿件可以新增分P）部分属性默认值为transfer_result（0转码中），update_type（1有更新）；新建时需要传但是其它时候的是upload_id】（视频相关未传参数中，上传者id是当前用户的id，时长后续转码完成处理，状态为转码中（0），新视频的创建时间是当前时间，最后更新时间是当前时间）
+如果是修改，根据videoId和用户id检查视频是不是存在
+检查分P数量是否超出系统设置限制
+如果是修改，检查视频信息是否存在，检查视频的状态是否为0或2（转码中和待审核，这两种状态下不允许修改）
+如果是新增，生成长度为10的串（getRandomString）作为视频id，将视频信息保存到库；否则是修改，修改数据库的视频信息，从分P表（这个是正式表）查询当前视频已经有的分P，和当前的分P相比较，找出所有被删除的分P、新增的分P、信息有更新的分P；无论是视频层面是新增还是修改，保存新增分P到临时转码列表（后面用作参数），保存删除分P（这个只有修改视频可能有）到视频对应的删除队列（addVideoPart2DelQueue）
+删除被删除的分P在数据库的记录（注意是Post表，不是正式分P表。目前操作的都是上传表，也包括删除），加入到视频对应的删除队列（addVideoPart2DelQueue）
+将新增或修改的分P信息入库或更新（新增的update_type设为1。修改如果不是只改了排序就要将update_type设为1。由于找不到就改不了，没必要校验是不是存在这个分P，但得限制好videoId）。其中所有分P需要补充video_id，user_id。对于新增分P，随机生成长度为20的串（getRandomString）作为part_id，设置两个默认状态
+对于所有有新增分P的新增视频，调用redisComponent方法addVideoPart2TransferQueue将分P放入转码队列
+确认假设：
+"
+- __状态校验语义__：按你括号里的说法实现为「状态是 0 或 2 时不允许修改」，即允许 1（转码失败）/3（审核成功）/4（审核失败）修改。
+
+- __修改后的视频状态__：有新增分P → 置 0（转码中，等转码完成自动转 2）；只是改名/删除分P → 直接置 2（待审核）。否则只改名时视频会永远卡在 0。
+
+- __新增分P校验__：新增分P必须带 `partName` 和 `uploadId`，否则转码队列会一直取不到上传信息空转。
+
+- __删除队列内容__：入队的是分P目录（正式表 `file_path` 去掉 `/.m3u8` 文件名），方便后续删整个 ts 目录。
+
+- __m3u8 文件名__：`FFmpegUtils.convertVideo2Ts` 生成的就是 `Constants.M3U8`（即 `.m3u8`），所以 `file_path` 存 `file/video/YYYYMMDD/uid+uploadId/.m3u8`，与播放侧一致；若要改成 `index.m3u8`，需要同时改 `FFmpegUtils`。
+
+- 审核通过时消费删除队列（`getDelPartList` + `cleanDelPartList`）和分P/视频正式表搬迁这次未接，按你的要求只做到投稿与转码回写这一步。
+"

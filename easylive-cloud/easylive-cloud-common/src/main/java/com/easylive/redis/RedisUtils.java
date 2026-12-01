@@ -3,6 +3,7 @@ package com.easylive.redis;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -192,5 +193,19 @@ public class RedisUtils<V> {
         List<V> list = new ArrayList<>(topElements);
         return list;
     }
+
+    /**
+     * 执行 lua 脚本（读改写需要原子性的场景）
+     *
+     * @param script lua 脚本
+     * @param keys   脚本中的 KEYS 值
+     * @param args   脚本中的 ARGV 值
+     * @return 脚本返回的 Long 结果
+     */
+    public Long executeLua(String script, List<String> keys, Object... args) {
+        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>(script, Long.class);
+        return redisTemplate.execute(redisScript, keys, args);
+    }
+
 
 }

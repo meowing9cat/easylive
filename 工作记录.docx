@@ -6,113 +6,37 @@ es路径：D:\Software_for_English\elasticsearch\elasticsearch-7.12.1\bin\elasti
 kibana路径：D:\Software_for_English\elasticsearch\kibana-7.12.1-windows-x86_64\bin\kibana.bat
 kibana地址：http://localhost:5601/
 deepseek harness:npx @deepseek-ai/dsh web
+update memory bank
+/smol 压缩上下文
 *
----
-
-# 🚀 Spring Cloud 微服务项目搭建 SOP
-
-## 阶段一：基础设施（中间件）启动与配置
-
-> **环境说明**：以下均以 Windows 开发环境、本地单机部署为例。核心端口：Nacos 8848，Seata 7091/8091。
-
-### 1. Nacos（注册与配置中心）
-*   **操作**：下载解压，进入 `bin` 目录，打开 `startup.cmd`，将 `set MODE="cluster"` 改为 `set MODE="standalone"`。
-*   **启动**：双击 `startup.cmd`（或命令行 `startup.cmd -m standalone`）。
-*   **验证**：访问 `http://127.0.0.1:8848/nacos`（默认 nacos/nacos）。
-
-### 2. Seata（分布式事务）
-*   **准备数据库**：MySQL 新建 `seata` 库（utf8mb4）。导入 Seata 解压目录下 `script/server/db/mysql.sql`，生成 4 张全局事务表。
-*   **修改本地配置 (`conf/application.yml`)**：
-    *   将 `seata.store.mode` 改为 `db`。
-    *   配置 `seata.store.db.url` 及账号密码（指向刚建的 `seata` 库）。
-    *   配置 `seata.registry.nacos` 及 `seata.config.nacos` 的地址（8848）。
-*   **配置 Nacos 云端参数**：
-    *   在 Nacos 新建配置，Data ID：`seataServer.properties`，Group：`DEFAULT_GROUP`，格式：`Properties`。
-    *   填入官方提供的参数（如 `transport.type=TCP` 等），**务必在底部配置数据库连接信息**。
-*   **启动**：双击 `bin/seata-server.bat`。
-*   **验证**：在 Nacos 服务列表中看到 `seata-server`，且访问 `http://127.0.0.1:7091` 可进入控制台。
-
-### 3. 其他依赖
-*   **MySQL/Redis**：确保服务正常启动，建好业务数据库。
-*   **Elasticsearch**：解压启动 `elasticsearch.bat`，验证 `http://localhost:9200`。注意配置 IK 分词器。
-
----
-
-## 阶段二：Maven 工程骨架与版本控制
-
-### 1. 多模块骨架搭建
-*   建立父工程（管理依赖版本），建立子模块：`base`, `common`, `gateway`, `admin`, `web`, `resource`, `interact`。
-*   依赖关系：`gateway` 和 `common` 依赖 `base`；其他业务模块依赖 `common`。
-*   **核心依赖**：所有有启动类的模块，必须引入 `spring-cloud-starter-bootstrap` 依赖（Spring Boot 2.4+ 必须），否则 `bootstrap.yml` 不生效。
-*   **编译验证**：执行 `mvn clean install`，确保骨架可编译。
-
-### 2. Git 版本控制接入
-*   根目录新建 **`.gitignore`** 文件，排除无用/大体积文件：
-    ```text
-    target/
-    .idea/
-    *.iml
-    project-folder/
-    node_modules/
-    ```
-*   **VS Code 操作**：左侧源代码管理 -> Initialize Repository。
-*   **GitHub Desktop 操作**：File -> Add local repository -> 选中项目文件夹 -> Commit（写备注）-> Publish repository。
-
----
-
-## 阶段三：Nacos 配置中心与微服务对接
-
-### 1. 在各模块本地添加 `bootstrap.yml`
-在 `src/main/resources` 下建 `bootstrap.yml`，用于告诉服务“我是谁，去哪找 Nacos”：
-```yaml
-spring:
-  profiles:
-    active: dev
-  application:
-    name: easylive-cloud-xxx # 替换为具体模块名
-  cloud:
-    nacos:
-      discovery:
-        server-addr: 127.0.0.1:8848
-      config:
-        server-addr: 127.0.0.1:8848
-        file-extension: yml
-        shared-configs:
-          - ${spring.application.name}-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
 ```
+阶段一 基础设施
+Nacos：startup.cmd中MODE改为standalone，启动，访问127.0.0.1:8848/nacos，账号nacos/nacos
+Seata：MySQL建seata库utf8mb4，导入script/server/db/mysql.sql；conf/application.yml改store.mode=db，配store.db.url和账号密码，配registry.nacos和config.nacos地址8848；Nacos新建seataServer.properties，DEFAULT_GROUP，Properties，配transport.type=TCP等及数据库连接；启动bin/seata-server.bat；验证Nacos服务列表有seata-server，访问127.0.0.1:7091
+MySQL/Redis：正常启动，建业务库
+Elasticsearch：启动elasticsearch.bat，验证localhost:9200，配IK分词器
 
-### 2. 在 Nacos 控制台创建业务配置
-为每个模块创建配置文件（Data ID 命名规范：`项目名-模块名-环境.yml`，例如 `easylive-cloud-admin-dev.yml`）。
-*   **格式**：选 `YAML`。
-*   **内容**：写入该模块的端口、MySQL、Redis、MyBatis 映射、项目文件路径 (`project.folder`) 等。
-*   *注意：微服务版不需要写 `context-path: /admin`，因为网关会进行路由映射。*
+阶段二 Maven与Git
+父工程管依赖版本，子模块base common gateway admin web resource interact；gateway和common依赖base，其他业务模块依赖common；有启动类的模块加spring-cloud-starter-bootstrap；执行mvn clean install
+.gitignore排除target/ .idea/ *.iml project-folder/ node_modules/；VS Code初始化仓库；GitHub Desktop添加本地仓库，提交，发布
 
----
+阶段三 Nacos配置对接
+各模块resources/bootstrap.yml配spring.profiles.active=dev，application.name=easylive-cloud-xxx，nacos discovery和config的server-addr=127.0.0.1:8848，config.file-extension=yml，shared-configs为${spring.application.name}-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+Nacos控制台建配置，Data ID为项目名-模块名-环境.yml，如easylive-cloud-admin-dev.yml，格式YAML，内容写端口、MySQL、Redis、MyBatis、project.folder；微服务版不写context-path
 
-## 阶段四：代码编写顺序（自底向上）
+阶段四 代码编写顺序
+base：ResponseVO BusinessException Constants JsonUtils
+common：ABaseController RedisUtils EsConfiguration BaseMapper
+业务模块：Controller Service Mapper 实体类 XML；启动类加@EnableFeignClients和@MapperScan；FeignClient(name=服务名)
+gateway：启动类加@EnableDiscoveryClient；bootstrap.yml配spring.cloud.gateway.routes；写GatewayExceptionHandler和AdminFilter
 
-1.  **`easylive-cloud-base`**：编写全局通用类。如 `ResponseVO`（统一返回）、`BusinessException`（全局异常）、`Constants`（常量）、`JsonUtils` 等。
-2.  **`easylive-cloud-common`**：编写全局公用逻辑。如 `ABaseController`（控制层基类）、`RedisUtils`、`EsConfiguration`、`BaseMapper` 等。
-3.  **`easylive-cloud-xxx` (各业务模块)**：编写具体的 Controller、Service、Mapper、实体类、XML。
-    *   业务模块启动类需加 `@EnableFeignClients`（调用他人服务）和 `@MapperScan`。
-    *   服务间调用：定义 `@FeignClient(name="服务名")` 接口。
-4.  **`easylive-cloud-gateway`**：编写网关模块。
-    *   启动类：`@EnableDiscoveryClient`。
-    *   配置 `bootstrap.yml` 中的路由规则（`spring.cloud.gateway.routes`）。
-    *   编写全局异常拦截器（`GatewayExceptionHandler`）和鉴权过滤器（`AdminFilter`）。
-
----
-
-## 💡 核心避坑指南（血泪经验）
-
-1.  **Nacos 里的 Data ID 必须和 `bootstrap.yml` 拼出来的名字完全一致**（包括后缀 `.yml`）。
-2.  **Seata 的本地 `application.yml` 和 Nacos 里的 `seataServer.properties` 是两套配置**。前者管怎么启动去连 Nacos，后者管底层数据怎么存。两边的数据库密码都要对。
-3.  **文件路径使用正斜杠**：`project.folder: E:/workspace/easylive/...`，千万别用反斜杠 `\`，Java 里容易转义报错。
-4.  **排查服务启动问题**：
-    *   服务起不来？先看控制台是不是连不上 Nacos（检查 8848 开没开）。
-    *   数据库报错？去 Nacos 里看看是不是密码没改。
-    *   前端 404？检查 Gateway 的路由配置和 `StripPrefix` 是否正确。
-5.  **启动顺序**：MySQL/Redis -> Nacos -> Seata -> ES -> 后端微服务（admin/web/resource/interact） -> Gateway -> 前端。
+避坑
+Nacos Data ID必须与bootstrap.yml拼接名完全一致，含.yml
+Seata本地application.yml和Nacos seataServer.properties是两套配置，数据库密码都要对
+project.folder用正斜杠，如E:/workspace/easylive/...
+服务起不来先查Nacos 8848；数据库报错查Nacos密码；前端404查Gateway路由和StripPrefix
+启动顺序：MySQL/Redis，Nacos，Seata，ES，后端微服务admin/web/resource/interact，Gateway，前端
+```
 -
 创建了数据库和表
 配置了基础代码
@@ -130,8 +54,23 @@ EsSearchComponent提供操作es的方法
 完成各种工具类的准备
 整理后续需要补充的公共逻辑，记录TODO
 
-完成了/web/account接口的开发、测试
+完成/web/account所有接口
 
-完成了/admin/category接口的开发、测试
+完成/admin/category所有接口
+-
+我发现为agent增加记忆也没有使换会话更便宜，不如就一个会话一直用吧
+而且他每次写都得更新记忆，我改成手动的，当我打算换会话的时候再说
 
-//TODO 管理员登录相关接口，管理后台拦截器
+完成/admin/account所有接口
+完成了管理后台登录拦截器
+
+完成了/admin/setting所有接口
+
+完成了web端登录校验切面
+
+完成了创建分片上传
+完成了分片上传
+完成了取消分片上传
+完成了图片上传
+
+完成了视频投稿、视频转码

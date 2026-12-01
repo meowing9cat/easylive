@@ -87,4 +87,9 @@ public interface VideoPartInfoPostService {
 	 */
 	Integer deleteVideoPartInfoPostByUploadIdAndUserId(String uploadId,String userId);
 
+	/**
+	 * 根据VideoId统计分P总时长（秒）
+	 */
+	Integer findSumDurationByVideoId(String videoId);
+
 }
