@@ -1,7 +1,3 @@
-localhost:7071/web/account/getCheckCode
-localhost:7071/web/account/register
-localhost:7071/web/account/login
-localhost:7071/web/account/autoLogin
 localhost:7071/admin/account/getCheckCode
 localhost:7071/admin/account/login
 localhost:7071/admin/category/getCategory
@@ -10,10 +6,32 @@ localhost:7071/admin/category/delCategory
 localhost:7071/admin/category/changeSort
 localhost:7071/admin/setting/getSysSetting
 localhost:7071/admin/setting/setSysSetting
+localhost:7071/admin/file/getResource
+localhost:7071/admin/file/videoResource/{partId}
+localhost:7071/admin/file/videoResource/{partId}/{ts}
 localhost:7071/file/getUploadId
 localhost:7071/file/uploadChunk
 localhost:7071/file/delUploadVideoPart
+localhost:7071/file/uploadImage
+localhost:7071/file/getResource
+localhost:7071/file/videoResource/{partId}
+localhost:7071/file/videoResource/{partId}/{ts}
+localhost:7071/web/account/getCheckCode
+localhost:7071/web/account/register
+localhost:7071/web/account/login
+localhost:7071/web/account/autoLogin
+localhost:7071/web/uCenter/postVideo
 
-内部
+admin
+    /inner/category/getCategoryList
 web 
-/inner/video/transferVideoPart4Db
+    /inner/video/transferVideoPart4Db
+    /inner/video/getVideoInfoList
+    /inner/video/getVideoPartInfoByPartId
+    /inner/video/getVideoInfoByVideoId
+interact
+    /inner/userMessage/sendUserMessage
+resource
+    /inner/file/getResource
+    /inner/file/videoResource/{partId}
+    /inner/file/videoResource/{partId}/{ts}

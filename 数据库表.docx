@@ -212,7 +212,6 @@ CREATE TABLE `video_play_history` (
   `user_id` varchar(10) NOT NULL COMMENT '用户ID',
   `video_id` varchar(10) NOT NULL COMMENT '视频ID',
   `part_id` varchar(20) NOT NULL COMMENT '分P ID',
-  `progress` int(11) NOT NULL DEFAULT '0' COMMENT '播放进度(秒)',
   `last_update_time` datetime NOT NULL COMMENT '最后播放时间',
   PRIMARY KEY (`user_id`, `video_id`) USING BTREE,
   KEY `idx_video_id` (`video_id`) USING BTREE

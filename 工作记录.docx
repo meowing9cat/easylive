@@ -5,6 +5,9 @@ seata路径：D:\Software_for_English\seata\seata-2.1.0-incubating-bin\bin\seata
 es路径：D:\Software_for_English\elasticsearch\elasticsearch-7.12.1\bin\elasticsearch.bat
 kibana路径：D:\Software_for_English\elasticsearch\kibana-7.12.1-windows-x86_64\bin\kibana.bat
 kibana地址：http://localhost:5601/
+（canal要到具体目录里面运行）
+canalDeployer路径：D:\Software_for_English\Canal\CanalDeployer\bin\startup.bat
+canalAdapter路径：D:\Software_for_English\Canal\CanalAdapter\bin\startup.bat
 deepseek harness:npx @deepseek-ai/dsh web
 update memory bank
 /smol 压缩上下文
@@ -74,3 +77,87 @@ EsSearchComponent提供操作es的方法
 完成了图片上传
 
 完成了视频投稿、视频转码
+-
+实现Canal更新es
+1.修改MySQL配置
+[mysqld]
+log_bin=mysql_bin
+binlog_format=ROW
+server_id=1
+binlog_row_image=FULL
+2.创建canal专用账号，授权
+3.下载canal，修改配置，创建映射文件
+dataSourceKey: defaultDS        # 与 application.yml 中的数据源 key 保持一致
+destination: example           # 与 Canal Server 的 instance/destination 名称一致
+groupId: g1
+outerAdapterKey: es7Key        # 与 application.yml 中 outerAdapters 配置的 key 对应 (如有)
+
+esMapping:
+  _index: easylive_video    # 你的目标 ES 索引名
+  _id: _video_id               # 指定 ES 文档的 _id 字段，使用 SQL 中的别名
+  sql: >
+    SELECT
+      video_id AS _video_id,
+      video_id AS videoId,
+      user_id AS userId,
+      video_name AS videoName,
+      video_cover AS videoCover,
+      tags,
+      play_count AS playCount,
+      bullet_comment_count AS bulletCommentCount,
+      collect_count AS collectCount,
+      create_time AS createTime
+    FROM easylive.video_info
+  commitBatch: 3000            # 每批提交的文档数量，可根据情况调整
+
+过程中有很多报错，无法全部记得了，现由ai整理
+1. 确认MySQL已开启binlog、binlog_format=ROW、binlog_row_image=FULL
+2. MySQL创建同步账号：CREATE USER canal@'%' IDENTIFIED BY 'Canal@123456';
+3. 授权：GRANT SELECT,REPLICATION SLAVE,REPLICATION CLIENT ON *.* TO canal@'%';FLUSH PRIVILEGES;
+4. 下载canal.deployer-1.1.7，解压到无中文路径
+5. 手动新建logs/canal、logs/example文件夹
+6. 编辑conf/example/instance.properties
+7. 配置canal.instance.master.address=127.0.0.1:3306
+8. 配置canal.instance.dbUsername=canal、dbPassword=Canal@123456
+9. 配置canal.instance.filter.regex=.*\\..*
+10. 用管理员CMD进入canal根目录
+11. 前台启动：java -cp "lib/*;conf" com.alibaba.otter.canal.deployer.CanalLauncher
+12. 观察控制台输出，看是否打印start instance [example] success
+13. 成功后修改MySQL数据并commit
+14. 查看logs/example/example.log验证是否捕获binlog
+15. 正常后启动SpringBoot canal-client消费数据
+
+1. 注释 `canal.admin.manager`，让 Canal Server 以独立模式启动。
+2. 修改 `srcDataSources.defaultDS.url`，将库名从 `mytest` 改为 `easylive`。
+3. 在 JDBC URL 中加入 `useSSL=false`，消除 SSL 警告。
+4. 在 `application.yml` 中启用 `es7` 适配器，注释掉 `logger`。
+5. 将 ES `hosts` 改为 `http://127.0.0.1:9200`，并设置 `mode: rest`。
+6. 将 `video_info.yml` 放入 `conf/es7/` 目录，确保映射被扫描加载。
+7. 在映射 SQL 中用 `AS` 将下划线字段转为驼峰字段。
+8. 在映射中显式指定 `_id: _video_id`，保证 ES 文档幂等更新。
+9. 严格在 `bin` 目录下启动 Deployer 和 Adapter，避免日志相对路径错乱。
+10. 清理残留 `java.exe` 进程，解决日志文件“拒绝访问”。
+11. 确认启动顺序：先启动 Deployer，确认 `example` 实例成功，再启动 Adapter。
+12. 在 `example.log` 中确认 `start successful....` 和 `find start position successfully`。
+13. 在 Adapter 日志中确认 `Subscribe destination: example succeed`。
+14. Deployer 重启后，同步重启 Adapter，确保重新建立订阅连接。
+15. 在 `application.yml` 中加入 ES 适配器 DEBUG 日志，用于观察 DML 是否到达。
+
+1. 查看 Deployer 实例日志，确认 `find start position successfully... the next step is binlog dump`，证明 Binlog 拉取链路正常。  
+2. 在 `application.yml` 的 `es7` 适配器下补上 `key: es7Key`，与映射文件 `outerAdapterKey` 完全一致。  
+3. 将 `application.yml` 中所有 TAB 缩进替换为空格，`key` 与 `hosts`、`properties` 同级对齐。  
+4. 确认映射文件 `_index` 与 ES 实际索引名一致，将 `video_info_search` 改为 `easylive_video`。  
+5. 在 SQL 中用 `AS` 别名把 MySQL 下划线字段转为 ES 驼峰字段，如 `video_id AS videoId`。  
+6. 修改 ES 索引 `createTime` 的 `format` 为 `strict_date_optional_time||yyyy-MM-dd HH:mm:ss||epoch_millis`，兼容 Canal 输出的 ISO 8601 时间。  
+7. 因 ES 字段 `index`、`format` 不可直接修改，删除旧索引 `easylive_video`，重启应用由 `createIndex()` 用修正后的 mapping 重建。  
+8. 修复 UPDATE 同步 NPE：SQL 中给表加别名 `t`，所有字段带 `t.` 前缀，并将 `_id` 改为 `_id: video_id`，SQL 输出 `t.video_id AS video_id`。  
+9. 每次修改映射文件或 `application.yml` 后重启 Adapter，再触发新的 MySQL INSERT/UPDATE 验证。  
+10. 验证顺序：先 `GET /easylive_video/_mapping` 确认 mapping，再查 Adapter 日志无报错，最后 `GET /easylive_video/_search` 确认数据已写入。
+
+完成了使用canal根据mysql更新es
+
+完成了网页端、管理员端的资源获取
+
+完成了管理员审核视频
+
+完成了切面注解消息发送

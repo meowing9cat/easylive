@@ -7,6 +7,7 @@ import com.easylive.entity.vo.ResponseVO;
 import com.easylive.exception.BusinessException;
 import com.easylive.service.CategoryInfoService;
 import com.easylive.utils.StringTools;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -110,6 +111,7 @@ public class CategoryController extends ABaseController {
      * @param id 分类id
      */
     @PostMapping("/delCategory")
+    @Transactional(rollbackFor = Exception.class)
     public ResponseVO delCategory(Integer id) {
         if (id == null) {
             throw new BusinessException("分类id不能为空");
@@ -150,7 +152,7 @@ public class CategoryController extends ABaseController {
     /**
      * 重新查询数据库并重建分类缓存树
      */
-    private void updateCategoryCache() {
+    public void updateCategoryCache() {
         List<CategoryInfo> categoryInfoList = categoryInfoService.findListByParam(new CategoryInfoQuery());
         redisComponent.saveCategoryList(categoryInfoList);
     }

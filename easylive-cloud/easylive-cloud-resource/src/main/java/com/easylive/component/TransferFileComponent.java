@@ -106,8 +106,8 @@ public class TransferFileComponent {
             ffmpegUtils.convertVideo2Ts(partFolder, videoAbsolutePath);
             new File(videoAbsolutePath).delete();
             videoFile.delete();
-            // 7. 转码结果：文件路径指向 m3u8（播放用），大小取合并后的视频大小
-            updatePartPost.setFilePath(partFolderPath + "/" + Constants.M3U8);
+            // 7. 转码结果，大小取合并后的视频大小
+            updatePartPost.setFilePath(partFolderPath);
             updatePartPost.setFileSize(fileSize);
             updatePartPost.setDuration(duration);
             updatePartPost.setTransferResult(TransferResultEnum.SUCCESS.getTransferResult());

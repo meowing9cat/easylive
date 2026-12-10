@@ -18,6 +18,7 @@ import com.easylive.service.UserInfoService;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.Date;
@@ -182,7 +183,7 @@ public class UserInfoServiceImpl implements UserInfoService {
 		return this.userInfoMapper.updateByNickName(bean, nickName);
 	}
 
-				/**
+    /**
 	 * 根据NickName删除
 	 */
 	@Override
@@ -231,7 +232,7 @@ public class UserInfoServiceImpl implements UserInfoService {
 		this.userInfoMapper.insert(userInfo);
 	}
 
-			/**
+    /**
 	 * 用户登录
 	 *
 	 * @param email    邮箱
@@ -288,5 +289,19 @@ public class UserInfoServiceImpl implements UserInfoService {
 		this.userInfoMapper.updateByUserId(updateUserInfo, userId);
 
 		return userInfoRedisDto;
+	}
+
+	/**
+	 * 增加用户硬币（当前硬币、累计硬币同时增加）
+	 *
+	 * @param userId    用户ID
+	 * @param coinCount 增加的硬币数
+	 */
+	@Override
+	public void addCoinCount(String userId, Integer coinCount) {
+		if (StringTools.isEmpty(userId) || coinCount == null || coinCount <= 0) {
+			return;
+		}
+		this.userInfoMapper.updateCoinCount(userId, coinCount);
 	}
 }

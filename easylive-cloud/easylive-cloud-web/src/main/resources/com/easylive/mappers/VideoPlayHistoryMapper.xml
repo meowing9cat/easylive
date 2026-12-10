@@ -11,8 +11,6 @@
 		<result column="video_id" property="videoId"  />
 		<!--分P ID-->
 		<result column="part_id" property="partId"  />
-		<!--播放进度(秒)-->
-		<result column="progress" property="progress"  />
 		<!--最后播放时间-->
 		<result column="last_update_time" property="lastUpdateTime"  />
 	</resultMap>
@@ -20,7 +18,7 @@
 
 	<!-- 通用查询结果列-->
 	<sql id="base_column_list">
-		 v.user_id,v.video_id,v.part_id,v.progress,v.last_update_time
+		 v.user_id,v.video_id,v.part_id,v.last_update_time
 		 
 	</sql>
 
@@ -33,9 +31,6 @@
 			</if>
 			<if test="query.partId != null and query.partId!=''">
 				 and  v.part_id = #{query.partId}
-			</if>
-			<if test="query.progress != null">
-				 and  v.progress = #{query.progress}
 			</if>
 			<if test="query.lastUpdateTime != null and query.lastUpdateTime!=''">
 				 <![CDATA[ and  v.last_update_time=str_to_date(#{query.lastUpdateTime}, '%Y-%m-%d') ]]>
@@ -93,9 +88,6 @@
 			<if test="bean.partId != null">
 				 part_id,
 			</if>
-			<if test="bean.progress != null">
-				 progress,
-			</if>
 			<if test="bean.lastUpdateTime != null">
 				 last_update_time,
 			</if>
@@ -109,9 +101,6 @@
 			</if>
 			<if test="bean.partId!=null">
 				 #{bean.partId},
-			</if>
-			<if test="bean.progress!=null">
-				 #{bean.progress},
 			</if>
 			<if test="bean.lastUpdateTime!=null">
 				 #{bean.lastUpdateTime},
@@ -132,9 +121,6 @@
 			<if test="bean.partId != null">
 				 part_id,
 			</if>
-			<if test="bean.progress != null">
-				 progress,
-			</if>
 			<if test="bean.lastUpdateTime != null">
 				 last_update_time,
 			</if>
@@ -148,9 +134,6 @@
 			</if>
 			<if test="bean.partId!=null">
 				 #{bean.partId},
-			</if>
-			<if test="bean.progress!=null">
-				 #{bean.progress},
 			</if>
 			<if test="bean.lastUpdateTime!=null">
 				 #{bean.lastUpdateTime},
@@ -167,9 +150,6 @@
 			<if test="bean.partId!=null">
 				 part_id = VALUES(part_id),
 			</if>
-			<if test="bean.progress!=null">
-				 progress = VALUES(progress),
-			</if>
 			<if test="bean.lastUpdateTime!=null">
 				 last_update_time = VALUES(last_update_time),
 			</if>
@@ -182,7 +162,6 @@
 			 user_id,
 			 video_id,
 			 part_id,
-			 progress,
 			 last_update_time
 		 )values
 		 <foreach collection="list" item="item" separator=",">
@@ -190,7 +169,6 @@
 				 #{item.userId},
 				 #{item.videoId},
 				 #{item.partId},
-				 #{item.progress},
 				 #{item.lastUpdateTime}
 			 )
 		 </foreach>
@@ -202,7 +180,6 @@
 			 user_id,
 			 video_id,
 			 part_id,
-			 progress,
 			 last_update_time
 		 )values
 		 <foreach collection="list" item="item" separator=",">
@@ -210,7 +187,6 @@
 				 #{item.userId},
 				 #{item.videoId},
 				 #{item.partId},
-				 #{item.progress},
 				 #{item.lastUpdateTime}
 			 )
 		 </foreach>
@@ -218,7 +194,6 @@
 			user_id = VALUES(user_id),
 			video_id = VALUES(video_id),
 			part_id = VALUES(part_id),
-			progress = VALUES(progress),
 			last_update_time = VALUES(last_update_time)
 	</insert>
 
@@ -234,9 +209,6 @@
 			</if>
 			<if test="bean.partId != null">
 				 part_id = #{bean.partId},
-			</if>
-			<if test="bean.progress != null">
-				 progress = #{bean.progress},
 			</if>
 			<if test="bean.lastUpdateTime != null">
 				 last_update_time = #{bean.lastUpdateTime},
@@ -257,9 +229,6 @@
  		 <set> 
 			<if test="bean.partId != null">
 				 part_id = #{bean.partId},
-			</if>
-			<if test="bean.progress != null">
-				 progress = #{bean.progress},
 			</if>
 			<if test="bean.lastUpdateTime != null">
 				 last_update_time = #{bean.lastUpdateTime},

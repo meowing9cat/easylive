@@ -1,36 +1,54 @@
 package com.easylive.controller;
 
 import com.easylive.annotation.GlobalInterceptor;
+import com.easylive.api.consumer.VideoClient;
 import com.easylive.component.RedisComponent;
 import com.easylive.entity.config.AppConfig;
 import com.easylive.entity.constants.Constants;
 import com.easylive.entity.dto.UploadFileDto;
 import com.easylive.entity.dto.UserInfoRedisDto;
+import com.easylive.entity.dto.VideoPlayInfoDto;
 import com.easylive.entity.enums.DateTimePatternEnum;
+import com.easylive.entity.enums.FileTypeEnum;
+import com.easylive.entity.po.VideoPartInfo;
 import com.easylive.entity.vo.ResponseVO;
 import com.easylive.exception.BusinessException;
 import com.easylive.utils.DateUtil;
 import com.easylive.utils.FFmpegUtils;
 import com.easylive.utils.StringTools;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Date;
 
+@Slf4j
 @RestController
 @Validated
 public class FileController extends ABaseController {
+
+    /**
+     * 图片文件的浏览器缓存时间（秒），30天
+     */
+    private static final long IMAGE_CACHE_SECONDS = 30 * 24 * 60 * 60;
 
     @Resource
     private RedisComponent redisComponent;
@@ -40,6 +58,9 @@ public class FileController extends ABaseController {
 
     @Resource
     private FFmpegUtils ffmpegUtils;
+
+    @Resource
+    private VideoClient videoClient;
 
     /**
      * 获取文件分片上传ID，并创建临时上传目录
@@ -165,8 +186,150 @@ public class FileController extends ABaseController {
         if (Boolean.TRUE.equals(createThumbnail)) {
             ffmpegUtils.createImageThumbnail(destFile.getPath());
         }
-        // 返回相对文件目录的路径（去掉 FILE_FOLDER 前缀，用户只能访问到文件部分）
-        return getSuccessResponseVO(relativePath.substring(Constants.FILE_FOLDER.length()));
+        // 返回相对文件目录的路径
+        return getSuccessResponseVO(relativePath);
+    }
+
+    /**
+     * 读取文件并写入响应（路径为相对项目文件夹的路径）
+     *
+     * @param response 响应
+     * @param filePath 相对项目文件夹的路径
+     */
+    protected void readFile(HttpServletResponse response, String filePath) {
+        // 相对路径拼接为完整路径
+        File file = new File(appConfig.getProjectFolder() + filePath);
+        // 文件不存在就不写了
+        if (!file.exists()) {
+            return;
+        }
+        try (FileInputStream fileInputStream = new FileInputStream(file);
+             OutputStream outputStream = response.getOutputStream()) {
+            // 以字节数组为缓冲区循环写文件
+            byte[] buffer = new byte[Constants.FILE_READ_BUFFER_SIZE];
+            int len;
+            while ((len = fileInputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, len);
+            }
+            outputStream.flush();
+        } catch (Exception e) {
+            log.error("读取文件失败，filePath:{}", filePath, e);
+        }
+    }
+
+    /**
+     * 获取资源文件（图片等静态资源）
+     *
+     * @param sourceName 相对项目文件夹的路径
+     */
+    @GetMapping("/getResource")
+    public void getResource(HttpServletResponse response, @NotEmpty String sourceName) {
+        // 路径合法性校验：不允许 ../ 之类的成分跳出项目文件夹
+        StringTools.checkPathLegal(sourceName);
+        // 后缀决定文件类型，类型不认识的一律不返回
+        String suffix = getFileSuffix(sourceName);
+        FileTypeEnum fileTypeEnum = FileTypeEnum.getBySuffix(suffix);
+        if (fileTypeEnum == null) {
+            throw new BusinessException("文件类型不支持");
+        }
+        // 图片：浏览器缓存30天，后缀即图片类型（.png → image/png）
+        if (FileTypeEnum.IMAGE == fileTypeEnum) {
+            response.setHeader("Cache-Control", "max-age=" + IMAGE_CACHE_SECONDS);
+            response.setContentType("image/" + suffix.substring(1));
+        }
+        readFile(response, sourceName);
+    }
+
+    /**
+     * 获取视频分P的m3u8文件，并把播放信息写入播放处理队列
+     * 还没过审核的分P，网页用户是拿不到分P ID的，文件存储位置也不对外暴露
+     *
+     * @param partId 分P ID
+     */
+    @GetMapping("/videoResource/{partId}")
+    public void getVideoResource(HttpServletRequest request, HttpServletResponse response, @PathVariable String partId) {
+        // 1. 获取分P信息（优先取 redis 缓存，缓存没有时远程查询；播放失败时抛异常）
+        VideoPartInfo videoPartInfo = getVideoPartInfoWithCache(partId);
+        // 2. file_path 存的就是分P文件夹，m3u8 固定为分P文件夹下的 Constants.M3U8 文件
+        String m3u8Path = videoPartInfo.getFilePath() + "/" + Constants.M3U8;
+        response.setContentType("application/vnd.apple.mpegurl");
+        response.setHeader("Cache-Control", "public, max-age=3600");
+        readFile(response, m3u8Path);
+
+        // 3. 播放信息入队列（播放量、播放历史由 web 的队列任务处理；未登录时userId为空）
+        VideoPlayInfoDto videoPlayInfoDto = new VideoPlayInfoDto();
+        videoPlayInfoDto.setVideoId(videoPartInfo.getVideoId());
+        videoPlayInfoDto.setPartIndex(videoPartInfo.getPartIndex());
+        videoPlayInfoDto.setUserId(getUserIdFromCookie(request));
+        redisComponent.addVideoPlay2Queue(videoPlayInfoDto);
+    }
+
+    /**
+     * 获取视频分P的 ts 分片文件（与 m3u8 在同一个分P文件夹，文件名为 ts 参数）
+     *
+     * @param partId 分P ID（与 m3u8 用同一个ID，便于前端拼接相对地址）
+     * @param ts     ts 文件名
+     */
+    @GetMapping("/videoResource/{partId}/{ts:.+}")
+    public void getVideoResourceTs(HttpServletResponse response, @PathVariable String partId, @PathVariable String ts) {
+        // ts 只是分P文件夹下的文件名，同样要校验路径合法性
+        StringTools.checkPathLegal(ts);
+        // 分P信息优先取缓存，避免每个 ts 分片都远程查询一次
+        VideoPartInfo videoPartInfo = getVideoPartInfoWithCache(partId);
+        // file_path 是分P文件夹，ts 与 m3u8 在同一层
+        String filePath = videoPartInfo.getFilePath() + "/" + ts;
+        response.setContentType("video/mp2t");
+        response.setHeader("Cache-Control", "public, max-age=3600");
+        readFile(response, filePath);
+    }
+
+    /**
+     * 获取分P信息：优先取 redis 缓存，缓存没有时远程查询后写入缓存
+     * 只缓存 filePath 有值的分P，避免转码中的分P被缓存后一直取不到文件
+     *
+     * @param partId 分P ID
+     */
+    private VideoPartInfo getVideoPartInfoWithCache(String partId) {
+        // 1. 先查缓存
+        VideoPartInfo videoPartInfo = redisComponent.getVideoPartInfo(partId);
+        if (videoPartInfo != null) {
+            return videoPartInfo;
+        }
+        // 2. 缓存没有时远程查询（正式表没有时从上传表取）
+        videoPartInfo = videoClient.getVideoPartInfoByPartId(partId);
+        if (videoPartInfo == null || StringTools.isEmpty(videoPartInfo.getFilePath())) {
+            throw new BusinessException("视频文件不存在");
+        }
+        // 3. 写入缓存，后续请求（含 ts 分片）不再远程调用
+        redisComponent.saveVideoPartInfo(videoPartInfo);
+        return videoPartInfo;
+    }
+
+    /**
+     * 取文件后缀（带点，小写）
+     */
+    private String getFileSuffix(String fileName) {
+        if (fileName == null || fileName.lastIndexOf(".") < 0) {
+            return "";
+        }
+        return fileName.substring(fileName.lastIndexOf(".")).toLowerCase();
+    }
+
+    /**
+     * 从 Cookie 中的登录 token 获取用户ID（未登录返回 null）
+     */
+    private String getUserIdFromCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (Constants.TOKEN_WEB.equals(cookie.getName())) {
+                UserInfoRedisDto userInfoRedisDto = redisComponent.getTokenUserInfo(cookie.getValue());
+                return userInfoRedisDto == null ? null : userInfoRedisDto.getUserId();
+            }
+        }
+        return null;
     }
 }
 

@@ -35,6 +35,37 @@
 		<result column="last_update_time" property="lastUpdateTime"  />
 	</resultMap>
 
+	<!--联合查询分P信息的映射（分P字段统一 p_ 前缀，避免与视频字段重名）-->
+	<resultMap id="base_result_map_with_part" type="com.easylive.entity.po.VideoInfoPost" autoMapping="false">
+		<id column="video_id" property="videoId"  />
+		<result column="user_id" property="userId"  />
+		<result column="video_name" property="videoName"  />
+		<result column="video_cover" property="videoCover"  />
+		<result column="p_category_id" property="pCategoryId"  />
+		<result column="category_id" property="categoryId"  />
+		<result column="tags" property="tags"  />
+		<result column="introduction" property="introduction"  />
+		<result column="duration" property="duration"  />
+		<result column="allow_comment" property="allowComment"  />
+		<result column="allow_bullet_comment" property="allowBulletComment"  />
+		<result column="status" property="status"  />
+		<result column="create_time" property="createTime"  />
+		<result column="last_update_time" property="lastUpdateTime"  />
+		<collection property="videoPartInfoPostList" ofType="com.easylive.entity.po.VideoPartInfoPost">
+			<id column="p_part_id" property="partId"  />
+			<result column="p_upload_id" property="uploadId"  />
+			<result column="p_user_id" property="userId"  />
+			<result column="p_video_id" property="videoId"  />
+			<result column="p_part_name" property="partName"  />
+			<result column="p_part_index" property="partIndex"  />
+			<result column="p_file_path" property="filePath"  />
+			<result column="p_file_size" property="fileSize"  />
+			<result column="p_duration" property="duration"  />
+			<result column="p_transfer_result" property="transferResult"  />
+			<result column="p_update_type" property="updateType"  />
+		</collection>
+	</resultMap>
+
 
 	<!-- 通用查询结果列-->
 	<sql id="base_column_list">
@@ -126,14 +157,43 @@
 	</sql>
 
 	<!-- 查询集合-->
-	<select id="selectList" resultMap="base_result_map" >
-		 SELECT <include refid="base_column_list" /> FROM video_info_post v <include refid="query_condition" />
-		 <if test="query.orderBy!=null">
-			 order by ${query.orderBy}
-		 </if>
-		 <if test="query.simplePage!=null">
-			 limit #{query.simplePage.start},#{query.simplePage.end}
-		 </if>
+	<select id="selectList" resultMap="base_result_map_with_part" >
+		<choose>
+			<when test="query.queryVideoPartInfo != null and query.queryVideoPartInfo">
+				<!-- 需要分P信息：先按条件分页取出视频(limit只作用于视频)，再左连接分P表，由resultMap组装 videoPartInfoPostList -->
+				SELECT <include refid="base_column_list" />,
+						p.part_id p_part_id,p.upload_id p_upload_id,p.user_id p_user_id,p.video_id p_video_id,
+						p.part_name p_part_name,p.part_index p_part_index,p.file_path p_file_path,p.file_size p_file_size,
+						p.duration p_duration,p.transfer_result p_transfer_result,p.update_type p_update_type
+				FROM (
+					SELECT <include refid="base_column_list" /> FROM video_info_post v <include refid="query_condition" />
+					<if test="query.orderBy!=null">
+						order by ${query.orderBy}
+					</if>
+					<if test="query.simplePage!=null">
+						limit #{query.simplePage.start},#{query.simplePage.end}
+					</if>
+				) v
+				LEFT JOIN video_part_info_post p on p.video_id = v.video_id
+				<choose>
+					<when test="query.orderBy!=null">
+						order by ${query.orderBy},v.video_id,p.part_index
+					</when>
+					<otherwise>
+						order by v.video_id,p.part_index
+					</otherwise>
+				</choose>
+			</when>
+			<otherwise>
+				SELECT <include refid="base_column_list" /> FROM video_info_post v <include refid="query_condition" />
+				<if test="query.orderBy!=null">
+					order by ${query.orderBy}
+				</if>
+				<if test="query.simplePage!=null">
+					limit #{query.simplePage.start},#{query.simplePage.end}
+				</if>
+			</otherwise>
+		</choose>
 	</select>
 
 	<!-- 查询数量-->

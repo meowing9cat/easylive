@@ -25,4 +25,10 @@ public interface VideoInfoMapper<T,P> extends BaseMapper<T,P> {
 	 T selectByVideoId(@Param("videoId") String videoId);
 
 
+	/**
+	 * 播放量 +1（只按视频ID更新正式表，正式表还没有该视频时更新0行）
+	 */
+	 Integer updatePlayCount(@Param("videoId") String videoId);
+
+
 }

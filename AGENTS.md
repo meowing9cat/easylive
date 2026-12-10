@@ -11,7 +11,7 @@ EasyLive 是一套具备完整视频内容生态的平台系统，包含用户�
 ---
 
 ## 二、技术栈
-后端：jdk21，Springboot，Mysql，Redis，Elasticsearch，Springcloud，Nacos，Seata
+后端：jdk21，Springboot，Mysql，Redis，Elasticsearch，Canal，Springcloud，Nacos，Seata
 前端：vue3，element plus，pinia，mitt
 
 ---
@@ -39,6 +39,8 @@ easylive-front
 - 内容出现不一致时，暂停并询问我
 - 增加的实体类存放到common中
 - controller接口使用的注解是@PostMapping
+- 注意操作了多个表的方法加上事务注解@Transactional，如果是多个服务的事务用@GlobalTransactional
+- 如果是参数错误，可能由直接调接口引起，此时扔异常ResponseCodeEnum.CODE_600而不是给出详细提示
 
 ---
 
@@ -51,5 +53,5 @@ easylive-front
 - 会话开始时，阅读.clinerules/memroy-bank.md获知项目情况
 - 只编码，不做包括编译、验证在内的其它工作
 - 如果不影响功能，不要管缩进
-- 不要管根目录的.docx文档
+- 不要写或读根目录的 工作记录.docx 文档，不要写根目录的 .docx 文档
 - 如果配置存在问题，暂停并询问我

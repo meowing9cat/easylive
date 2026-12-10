@@ -97,6 +97,11 @@ public class VideoInfoPostQuery extends BaseParam {
 
 	private String lastUpdateTimeEnd;
 
+	/**
+	 * 是否联合查询分P信息（true 时把分P列表回填到 VideoInfoPost.videoPartInfoPostList）
+	 */
+	private Boolean queryVideoPartInfo;
+
 
 	public void setVideoId(String videoId){
 		this.videoId = videoId;
@@ -286,6 +291,14 @@ public class VideoInfoPostQuery extends BaseParam {
 
 	public String getLastUpdateTimeEnd(){
 		return this.lastUpdateTimeEnd;
+	}
+
+	public void setQueryVideoPartInfo(Boolean queryVideoPartInfo){
+		this.queryVideoPartInfo = queryVideoPartInfo;
+	}
+
+	public Boolean getQueryVideoPartInfo(){
+		return this.queryVideoPartInfo;
 	}
 
 }

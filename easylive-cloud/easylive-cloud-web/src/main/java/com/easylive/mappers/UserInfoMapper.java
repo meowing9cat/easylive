@@ -61,4 +61,10 @@ public interface UserInfoMapper<T,P> extends BaseMapper<T,P> {
 	 T selectByNickName(@Param("nickName") String nickName);
 
 
+	/**
+	 * 增加用户硬币（当前硬币、累计硬币同时增加）
+	 */
+	 Integer updateCoinCount(@Param("userId") String userId,@Param("coinCount") Integer coinCount);
+
+
 }

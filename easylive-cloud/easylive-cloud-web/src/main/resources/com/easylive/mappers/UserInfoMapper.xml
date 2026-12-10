@@ -659,4 +659,11 @@
 		select <include refid="base_column_list" /> from user_info u where nick_name=#{nickName}
 	</select>
 
+	<!-- 增加用户硬币（当前硬币、累计硬币同时增加）-->
+	<update id="updateCoinCount">
+		 update user_info set current_coin_count = ifnull(current_coin_count, 0) + #{coinCount},
+			total_coin_count = ifnull(total_coin_count, 0) + #{coinCount}
+		 where user_id = #{userId}
+	</update>
+
 </mapper>

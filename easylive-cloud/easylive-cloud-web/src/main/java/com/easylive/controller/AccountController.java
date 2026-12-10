@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.constraints.NotEmpty;
 import java.util.HashMap;
 import java.util.Map;
@@ -86,7 +88,8 @@ public class AccountController extends ABaseController {
      * @param checkCodeToken 验证码 token
      */
     @PostMapping("/login")
-    public ResponseVO login(@NotEmpty String email, @NotEmpty String password, @NotEmpty String checkCode, @NotEmpty String checkCodeToken) {
+    public ResponseVO login(@NotEmpty String email, @NotEmpty String password, @NotEmpty String checkCode, @NotEmpty String checkCodeToken,
+                            HttpServletResponse response) {
         String checkCodeRedis = redisComponent.getCheckCode(checkCodeToken);
         try {
             if (StringTools.isEmpty(checkCodeRedis)) {
@@ -99,6 +102,8 @@ public class AccountController extends ABaseController {
             redisComponent.deleteCheckCode(checkCodeToken);
         }
         UserInfoRedisDto userInfoRedisDto = userInfoService.login(email, password, getIpAddr());
+        // token 保存到 Cookie，供无法携带请求头的文件访问（/file）使用
+        saveToken2Cookie(response, userInfoRedisDto.getToken());
         return getSuccessResponseVO(userInfoRedisDto);
     }
 
@@ -106,7 +111,7 @@ public class AccountController extends ABaseController {
      * 自动登录：从 redis 中获取登录用户信息，临近过期时重新保存（续期）
      */
     @PostMapping("/autoLogin")
-    public ResponseVO autoLogin() {
+    public ResponseVO autoLogin(HttpServletResponse response) {
         UserInfoRedisDto userInfoRedis = getUserInfoRedis();
         if (userInfoRedis == null) {
             return getSuccessResponseVO(null);
@@ -116,7 +121,19 @@ public class AccountController extends ABaseController {
         if (expireAt == null || expireAt - System.currentTimeMillis() <= Constants.ONE_DAY_MILLISECOND) {
             redisComponent.saveTokenUserInfo(userInfoRedis);
         }
+        // 续期后 token 可能已变化，同步刷新 Cookie，避免 Cookie 里的旧 token 取不到用户
+        saveToken2Cookie(response, userInfoRedis.getToken());
         return getSuccessResponseVO(userInfoRedis);
+    }
+
+    /**
+     * 登录 token 写入 Cookie，供无法携带请求头的文件访问（/file）使用
+     */
+    private void saveToken2Cookie(HttpServletResponse response, String token) {
+        Cookie cookie = new Cookie(Constants.TOKEN_WEB, token);
+        cookie.setPath("/");
+        cookie.setMaxAge((int) (Constants.LOGIN_TOKEN_EXPIRE / 1000));
+        response.addCookie(cookie);
     }
 }
 

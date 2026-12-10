@@ -69,4 +69,18 @@ public interface UserMessageService {
 	 */
 	Integer deleteUserMessageByMessageId(Integer messageId);
 
+	/**
+	 * 发送用户消息：校验视频、确定接收人、重复操作只发一次、写入未读消息
+	 *
+	 * @param sendUserId     发送人ID（管理员触发的系统消息为空）
+	 * @param videoId        关联的视频ID
+	 * @param messageType    消息类型（MessageTypeEnum）
+	 * @param replyCommentId 被回复的评论ID（评论消息时用）
+	 * @param content        评论内容（评论消息时用）
+	 * @param reason         审核失败原因（系统消息时用）
+	 */
+	void sendUserMessage(String sendUserId, String videoId, Integer messageType, Integer replyCommentId,
+						 String content, String reason);
+
+
 }

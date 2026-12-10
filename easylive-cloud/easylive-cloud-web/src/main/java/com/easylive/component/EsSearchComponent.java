@@ -122,7 +122,7 @@ public class EsSearchComponent {
                             "      }," +
                             "      \"createTime\":{" +
                             "        \"type\":\"date\"," +
-                            "        \"format\": \"yyyy-MM-dd HH:mm:ss\"," +
+                            "        \"format\": \"strict_date_optional_time||yyyy-MM-dd HH:mm:ss||epoch_millis\"," +
                             "        \"index\": false" +
                             "      }" +
                             "    }" +

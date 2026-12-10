@@ -20,6 +20,11 @@ public class Constants {
     public static final String TOKEN_ADMIN = "adminToken";
 
     /**
+     * web 端用户登录 token 的 Cookie 名称（文件访问无法携带请求头时使用）
+     */
+    public static final String TOKEN_WEB = "webToken";
+
+    /**
      * 时间常量（单位：毫秒）
      */
     public static final long ONE_MINUTE_MILLISECOND = 60 * 1000L;
@@ -78,6 +83,21 @@ public class Constants {
     public static final String REDIS_KEY_VIDEO_PART_DEL_QUEUE = REDIS_KEY_PREFIX + "queue:videoPartDel:";
 
     /**
+     * 待处理播放信息队列 key（全局队列，不自动过期）
+     */
+    public static final String REDIS_KEY_VIDEO_PLAY_QUEUE = REDIS_KEY_PREFIX + "queue:videoPlay";
+
+    /**
+     * 分P信息缓存 key（后面拼 分P ID），只缓存文件已生成的分P
+     */
+    public static final String REDIS_KEY_VIDEO_PART_INFO = REDIS_KEY_PREFIX + "videoPartInfo:";
+
+    /**
+     * 分P信息缓存时长（毫秒）
+     */
+    public static final long VIDEO_PART_INFO_EXPIRE = 30 * ONE_MINUTE_MILLISECOND;
+
+    /**
      * 上传文件目录（相对项目文件夹）
      */
     public static final String FILE_FOLDER = "file/";
@@ -112,6 +132,9 @@ public class Constants {
     /**
      * 服务名称
      * */
+    public static final String SERVER_NAME_ADMIN = "easylive-cloud-admin";
+    public static final String SERVER_NAME_RESOURCE = "easylive-cloud-resource";
     public static final String SERVER_NAME_WEB = "easylive-cloud-web";
+    public static final String SERVER_NAME_INTERACT = "easylive-cloud-interact";
 }
 

@@ -3,14 +3,21 @@ package com.easylive.service.impl;
 import com.easylive.entity.vo.PaginationResultVO;
 import com.easylive.utils.StringTools;
 import com.easylive.entity.enums.PageSize;
+import com.easylive.entity.po.VideoPartInfo;
+import com.easylive.entity.po.VideoPartInfoPost;
 import com.easylive.entity.po.VideoPlayHistory;
 import com.easylive.entity.query.SimplePage;
+import com.easylive.entity.query.VideoPartInfoPostQuery;
+import com.easylive.entity.query.VideoPartInfoQuery;
 import com.easylive.entity.query.VideoPlayHistoryQuery;
 import com.easylive.mappers.VideoPlayHistoryMapper;
+import com.easylive.service.VideoPartInfoPostService;
+import com.easylive.service.VideoPartInfoService;
 import com.easylive.service.VideoPlayHistoryService;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
+import java.util.Date;
 import java.util.List;
 
 
@@ -22,6 +29,12 @@ public class VideoPlayHistoryServiceImpl implements VideoPlayHistoryService {
 
 	@Resource
 	private VideoPlayHistoryMapper<VideoPlayHistory, VideoPlayHistoryQuery> videoPlayHistoryMapper;
+
+	@Resource
+	private VideoPartInfoService videoPartInfoService;
+
+	@Resource
+	private VideoPartInfoPostService videoPartInfoPostService;
 
 	/**
 	 * 根据条件查询列表
@@ -124,5 +137,44 @@ public class VideoPlayHistoryServiceImpl implements VideoPlayHistoryService {
 	@Override
 	public Integer deleteVideoPlayHistoryByUserIdAndVideoId(String userId, String videoId) {
 		return this.videoPlayHistoryMapper.deleteByUserIdAndVideoId(userId, videoId);
+	}
+
+	/**
+	 * 保存播放历史：主键为(用户ID, 视频ID)，存在则更新，不存在则新增
+	 */
+	@Override
+	public void saveHistory(String userId, String videoId, Integer partIndex) {
+		VideoPlayHistory videoPlayHistory = new VideoPlayHistory();
+		videoPlayHistory.setUserId(userId);
+		videoPlayHistory.setVideoId(videoId);
+		// 历史记录里保存分P ID：按 视频ID + 分P索引 查出来，切P后下次打开能定位到上次看的分P
+		videoPlayHistory.setPartId(getPartId(videoId, partIndex));
+		// 上次播放时间为当前时间
+		videoPlayHistory.setLastUpdateTime(new Date());
+		this.videoPlayHistoryMapper.insertOrUpdate(videoPlayHistory);
+	}
+
+	/**
+	 * 按 视频ID + 分P索引 查询分P ID（先查正式表，正式表没有该分P时查上传表）
+	 */
+	private String getPartId(String videoId, Integer partIndex) {
+		if (partIndex == null) {
+			return null;
+		}
+		VideoPartInfoQuery partInfoQuery = new VideoPartInfoQuery();
+		partInfoQuery.setVideoId(videoId);
+		partInfoQuery.setPartIndex(partIndex);
+		List<VideoPartInfo> partInfoList = this.videoPartInfoService.findListByParam(partInfoQuery);
+		if (partInfoList != null && !partInfoList.isEmpty()) {
+			return partInfoList.get(0).getPartId();
+		}
+		VideoPartInfoPostQuery partInfoPostQuery = new VideoPartInfoPostQuery();
+		partInfoPostQuery.setVideoId(videoId);
+		partInfoPostQuery.setPartIndex(partIndex);
+		List<VideoPartInfoPost> partInfoPostList = this.videoPartInfoPostService.findListByParam(partInfoPostQuery);
+		if (partInfoPostList == null || partInfoPostList.isEmpty()) {
+			return null;
+		}
+		return partInfoPostList.get(0).getPartId();
 	}
 }

@@ -126,4 +126,12 @@ public interface UserInfoService {
 	 */
 	UserInfoRedisDto login(String email, String password, String ip);
 
+	/**
+	 * 增加用户硬币（当前硬币、累计硬币同时增加）
+	 *
+	 * @param userId    用户ID
+	 * @param coinCount 增加的硬币数
+	 */
+	void addCoinCount(String userId, Integer coinCount);
+
 }

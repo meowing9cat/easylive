@@ -5,8 +5,10 @@ import com.easylive.entity.constants.Constants;
 import com.easylive.entity.dto.SysSettingDto;
 import com.easylive.entity.dto.UploadFileDto;
 import com.easylive.entity.dto.UserInfoRedisDto;
+import com.easylive.entity.dto.VideoPlayInfoDto;
 import com.easylive.entity.enums.DateTimePatternEnum;
 import com.easylive.entity.po.CategoryInfo;
+import com.easylive.entity.po.VideoPartInfo;
 import com.easylive.entity.po.VideoPartInfoPost;
 import com.easylive.redis.RedisUtils;
 import com.easylive.utils.DateUtil;
@@ -254,6 +256,50 @@ public class RedisComponent {
      */
     public void cleanDelPartList(String videoId) {
         redisUtils.delete(Constants.REDIS_KEY_VIDEO_PART_DEL_QUEUE + videoId);
+    }
+
+    /**
+     * 播放信息加入播放处理队列（全局队列，不自动过期）
+     *
+     * @param videoPlayInfoDto 播放信息
+     */
+    public void addVideoPlay2Queue(VideoPlayInfoDto videoPlayInfoDto) {
+        redisUtils.lpush(Constants.REDIS_KEY_VIDEO_PLAY_QUEUE, videoPlayInfoDto, 0L);
+    }
+
+    /**
+     * 从播放处理队列取出一条播放信息（rpop，同一任务只会被一个线程拿到）
+     *
+     * @return 播放信息，队列为空时返回 null
+     */
+    public VideoPlayInfoDto getVideoPlayFromQueue() {
+        return (VideoPlayInfoDto) redisUtils.rpop(Constants.REDIS_KEY_VIDEO_PLAY_QUEUE);
+    }
+
+    /**
+     * 根据分P ID 取分P信息缓存
+     *
+     * @param partId 分P ID
+     * @return 分P信息，缓存不存在时返回 null
+     */
+    public VideoPartInfo getVideoPartInfo(String partId) {
+        if (StringTools.isEmpty(partId)) {
+            return null;
+        }
+        return (VideoPartInfo) redisUtils.get(Constants.REDIS_KEY_VIDEO_PART_INFO + partId);
+    }
+
+    /**
+     * 缓存分P信息（播放时避免每次都远程查询）
+     *
+     * @param videoPartInfo 分P信息
+     */
+    public void saveVideoPartInfo(VideoPartInfo videoPartInfo) {
+        if (videoPartInfo == null || StringTools.isEmpty(videoPartInfo.getPartId())) {
+            return;
+        }
+        redisUtils.setex(Constants.REDIS_KEY_VIDEO_PART_INFO + videoPartInfo.getPartId(),
+                videoPartInfo, Constants.VIDEO_PART_INFO_EXPIRE);
     }
 
     /**

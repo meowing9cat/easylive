@@ -1,6 +1,5 @@
 package com.easylive;
 
-import com.easylive.component.EsSearchComponent;
 import com.easylive.redis.RedisUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,9 +23,6 @@ public class InitRun implements ApplicationRunner {
     @Resource
     private RedisUtils redisUtils;
 
-    @Resource
-    private EsSearchComponent esSearchComponent;
-
     @Override
     public void run(ApplicationArguments args) {
 
@@ -35,8 +31,6 @@ public class InitRun implements ApplicationRunner {
         try {
             connection = dataSource.getConnection();
             redisUtils.get("test");
-
-            esSearchComponent.createIndex();
 
             logger.error("服务启动成功");
         } catch (SQLException e) {

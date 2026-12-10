@@ -29,11 +29,6 @@ public class VideoPlayHistoryQuery extends BaseParam {
 	private String partIdFuzzy;
 
 	/**
-	 * 播放进度(秒)
-	 */
-	private Integer progress;
-
-	/**
 	 * 最后播放时间
 	 */
 	private String lastUpdateTime;
@@ -89,14 +84,6 @@ public class VideoPlayHistoryQuery extends BaseParam {
 
 	public String getPartIdFuzzy(){
 		return this.partIdFuzzy;
-	}
-
-	public void setProgress(Integer progress){
-		this.progress = progress;
-	}
-
-	public Integer getProgress(){
-		return this.progress;
 	}
 
 	public void setLastUpdateTime(String lastUpdateTime){

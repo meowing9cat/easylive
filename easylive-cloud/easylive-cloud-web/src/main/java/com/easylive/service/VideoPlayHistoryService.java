@@ -69,4 +69,13 @@ public interface VideoPlayHistoryService {
 	 */
 	Integer deleteVideoPlayHistoryByUserIdAndVideoId(String userId,String videoId);
 
+	/**
+	 * 保存播放历史（上次播放时间为当前时间）
+	 *
+	 * @param userId    用户ID
+	 * @param videoId   视频ID
+	 * @param partIndex 播放的分P索引（不是分P ID）
+	 */
+	void saveHistory(String userId, String videoId, Integer partIndex);
+
 }

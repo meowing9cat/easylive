@@ -1,14 +1,22 @@
 package com.easylive.api.provider;
 
 
+import com.easylive.controller.ABaseController;
 import com.easylive.entity.constants.Constants;
 import com.easylive.entity.enums.TransferResultEnum;
 import com.easylive.entity.enums.VideoStatusEnum;
 import com.easylive.entity.po.VideoInfoPost;
+import com.easylive.entity.po.VideoPartInfo;
 import com.easylive.entity.po.VideoPartInfoPost;
+import com.easylive.entity.query.VideoInfoPostQuery;
 import com.easylive.entity.query.VideoPartInfoPostQuery;
+import com.easylive.entity.vo.PaginationResultVO;
+import com.easylive.entity.vo.ResponseVO;
 import com.easylive.service.VideoInfoPostService;
+import com.easylive.service.VideoInfoService;
 import com.easylive.service.VideoPartInfoPostService;
+import com.easylive.service.VideoPartInfoService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,19 +31,26 @@ import java.util.List;
 @RestController
 @RequestMapping(Constants.PATH_INNER + "/video")
 @Validated
-public class VideoInfoApi {
+public class VideoInfoApi extends ABaseController {
 
     @Resource
     private VideoInfoPostService videoInfoPostService;
 
     @Resource
+    private VideoInfoService videoInfoService;
+
+    @Resource
     private VideoPartInfoPostService videoPartInfoPostService;
+
+    @Resource
+    private VideoPartInfoService videoPartInfoService;
 
     /**
      * 一个分P转码完成后的处理（resource 转码线程回调）
      * uploadId、userId 与调用方签名保持一致，定位分P用 partId
      */
     @PostMapping("/transferVideoPart4Db")
+    @Transactional(rollbackFor = Exception.class)
     public void transferVideoPart4Db(@RequestParam String videoId, @RequestParam String uploadId, @RequestParam String userId,
                                      @RequestBody VideoPartInfoPost updatePartPost) {
         // 1. 更新当前分P的转码状态（转码成功时同时写入文件路径、文件大小、时长）
@@ -79,6 +94,68 @@ public class VideoInfoApi {
         updateBean.setDuration(duration);
         updateBean.setLastUpdateTime(new Date());
         videoInfoPostService.updateVideoInfoPostByVideoId(updateBean, videoId);
+    }
+
+    /**
+     * 查询待审核的视频（admin 审核列表调用，无参数：状态固定为待审核）
+     * 结果中带每个视频的分P信息（videoPartInfoPostList），由 VideoInfoPostMapper 联合查询完成
+     */
+    @PostMapping("/getPendingVideoInfoList")
+    public PaginationResultVO<VideoInfoPost> getPendingVideoInfoList() {
+        VideoInfoPostQuery videoInfoPostQuery = new VideoInfoPostQuery();
+        videoInfoPostQuery.setStatus(VideoStatusEnum.PENDING_AUDIT.getStatus());
+        videoInfoPostQuery.setOrderBy("v.last_update_time desc");
+        // 列表要展示分P
+        videoInfoPostQuery.setQueryVideoPartInfo(true);
+        return videoInfoPostService.findListByPage(videoInfoPostQuery);
+    }
+
+    /**
+     * 审核视频（admin 审核列表调用）：status 3 审核成功、4 审核失败，reason 为审核失败原因
+     * 业务异常由 AGlobalExceptionHandlerController 转成 status=error 的 ResponseVO 返回，
+     * admin 侧据此把失败原因抛给前端
+     */
+    @PostMapping("/auditVideoStatus")
+    public ResponseVO auditVideoStatus(@RequestParam String videoId, @RequestParam Integer status,
+                                       @RequestParam(required = false) String reason) {
+        videoInfoService.auditVideoStatus(videoId, status, reason);
+        return getSuccessResponseVO(null);
+    }
+
+    /**
+     * 根据视频ID获取视频稿件信息（interact 发送消息时调用：取 up 主ID、审核状态）
+     * 稿件表一定有该视频（审核失败的视频正式表还没有数据），所以按稿件表查询
+     */
+    @PostMapping("/getVideoInfoPostByVideoId")
+    public VideoInfoPost getVideoInfoPostByVideoId(@RequestParam String videoId) {
+        return videoInfoPostService.getVideoInfoPostByVideoId(videoId);
+    }
+
+    /**
+     * 根据分P ID获取分P信息（resource 播放视频时调用）
+     * 先查正式表，正式表没有（视频还没审核通过）再查上传表
+     */
+    @PostMapping("/getVideoPartInfoByPartId")
+    public VideoPartInfo getVideoPartInfoByPartId(@RequestParam String partId) {
+        VideoPartInfo videoPartInfo = videoPartInfoService.getVideoPartInfoByPartId(partId);
+        if (videoPartInfo != null) {
+            return videoPartInfo;
+        }
+        VideoPartInfoPost videoPartInfoPost = videoPartInfoPostService.getVideoPartInfoPostByPartId(partId);
+        if (videoPartInfoPost == null) {
+            return null;
+        }
+        // 正式表还没有该分P：把上传表的信息转成正式表对象返回（播放只需要这些字段）
+        VideoPartInfo result = new VideoPartInfo();
+        result.setPartId(videoPartInfoPost.getPartId());
+        result.setVideoId(videoPartInfoPost.getVideoId());
+        result.setUserId(videoPartInfoPost.getUserId());
+        result.setPartName(videoPartInfoPost.getPartName());
+        result.setPartIndex(videoPartInfoPost.getPartIndex());
+        result.setFilePath(videoPartInfoPost.getFilePath());
+        result.setFileSize(videoPartInfoPost.getFileSize());
+        result.setDuration(videoPartInfoPost.getDuration());
+        return result;
     }
 }
 

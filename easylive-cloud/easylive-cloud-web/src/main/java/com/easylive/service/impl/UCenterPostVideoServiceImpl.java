@@ -1,9 +1,12 @@
 package com.easylive.service.impl;
 
+import com.easylive.api.consumer.CategoryClient;
 import com.easylive.component.RedisComponent;
 import com.easylive.entity.config.AppConfig;
 import com.easylive.entity.constants.Constants;
 import com.easylive.entity.dto.SysSettingDto;
+import com.easylive.entity.enums.AllowBulletCommentEnum;
+import com.easylive.entity.enums.AllowCommentEnum;
 import com.easylive.entity.enums.TransferResultEnum;
 import com.easylive.entity.enums.UpdateTypeEnum;
 import com.easylive.entity.enums.VideoStatusEnum;
@@ -21,6 +24,7 @@ import com.easylive.service.VideoPartInfoPostService;
 import com.easylive.service.VideoPartInfoService;
 import com.easylive.utils.StringTools;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.io.File;
@@ -54,12 +58,17 @@ public class UCenterPostVideoServiceImpl implements UCenterPostVideoService {
 	@Resource
 	private VideoPartInfoPostService videoPartInfoPostService;
 
+    @Resource
+    private CategoryClient categoryClient;
+
 	@Override
+    @Transactional(rollbackFor = Exception.class)
 	public String postVideo(String videoId, String userId, VideoInfoPost videoInfo, List<VideoPartInfoPost> partList) {
-		// 1. 封面文件（读资源文件夹）、分区（读redis分类缓存）、分P数量 校验
+		// 1. 封面文件（读资源文件夹）、分区（读redis分类缓存）、分P数量、是否允许评论/弹幕 校验
 		checkVideoCover(videoInfo.getVideoCover());
 		checkCategory(videoInfo.getpCategoryId(), videoInfo.getCategoryId());
 		checkPartList(partList);
+		checkAllow(videoInfo);
 
 		boolean isAdd = StringTools.isEmpty(videoId);
 		Date now = new Date();
@@ -99,10 +108,9 @@ public class UCenterPostVideoServiceImpl implements UCenterPostVideoService {
 			for (VideoPartInfo dbPart : dbPartList) {
 				if (!submitPartIdSet.contains(dbPart.getPartId())) {
 					delPartIdList.add(dbPart.getPartId());
-					// file_path 指向 m3u8，去掉文件名后即分P目录（后续删除文件用）
-					String partFolderPath = getPartFolderPath(dbPart.getFilePath());
-					if (!StringTools.isEmpty(partFolderPath)) {
-						delPartPathList.add(partFolderPath);
+					// file_path 存的就是分P目录（后续删除文件用）
+					if (!StringTools.isEmpty(dbPart.getFilePath())) {
+						delPartPathList.add(dbPart.getFilePath());
 					}
 				}
 			}
@@ -219,7 +227,7 @@ public class UCenterPostVideoServiceImpl implements UCenterPostVideoService {
 		}
 		List<CategoryInfo> categoryList = redisComponent.getCategoryList();
 		if (categoryList == null || categoryList.isEmpty()) {
-			throw new BusinessException("分区信息不存在，请稍后再试");
+			categoryList = categoryClient.getCategoryList();
 		}
 		CategoryInfo parentCategory = null;
 		for (CategoryInfo categoryInfo : categoryList) {
@@ -247,6 +255,18 @@ public class UCenterPostVideoServiceImpl implements UCenterPostVideoService {
 	}
 
 	/**
+	 * 校验是否允许发评论、是否允许发弹幕：只允许 0 否、1 是
+	 */
+	private void checkAllow(VideoInfoPost videoInfo) {
+		if (AllowCommentEnum.getByAllowComment(videoInfo.getAllowComment()) == null) {
+			throw new BusinessException("是否允许发评论参数不正确");
+		}
+		if (AllowBulletCommentEnum.getByAllowBulletComment(videoInfo.getAllowBulletComment()) == null) {
+			throw new BusinessException("是否允许发弹幕参数不正确");
+		}
+	}
+
+	/**
 	 * 校验分P列表：不能为空，数量不超过系统设置
 	 */
 	private void checkPartList(List<VideoPartInfoPost> partList) {
@@ -257,16 +277,5 @@ public class UCenterPostVideoServiceImpl implements UCenterPostVideoService {
 		if (partList.size() > sysSettingDto.getVideoPcount()) {
 			throw new BusinessException("分P数量超过系统限制（" + sysSettingDto.getVideoPcount() + "个）");
 		}
-	}
-
-	/**
-	 * 分P文件所在目录：file_path 指向 m3u8，去掉文件名后即分P目录
-	 */
-	private String getPartFolderPath(String filePath) {
-		if (StringTools.isEmpty(filePath)) {
-			return null;
-		}
-		int index = filePath.lastIndexOf("/");
-		return index <= 0 ? filePath : filePath.substring(0, index);
 	}
 }

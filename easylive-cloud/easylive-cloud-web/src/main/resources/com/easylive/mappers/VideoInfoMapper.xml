@@ -184,6 +184,12 @@
 		 SELECT count(1) FROM video_info v <include refid="query_condition" />
 	</select>
 
+	<!-- 播放量 +1（数据库层面自增，避免并发覆盖；正式表还可以不存该视频）-->
+	<update id="updatePlayCount">
+		update video_info set play_count = ifnull(play_count, 0) + 1 where video_id = #{videoId}
+	</update>
+
+
 	<!-- 插入 （匹配有值的字段）-->
 	<insert id="insert" parameterType="com.easylive.entity.po.VideoInfo">
 		 INSERT INTO video_info
