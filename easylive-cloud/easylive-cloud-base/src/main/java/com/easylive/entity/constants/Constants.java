@@ -98,6 +98,26 @@ public class Constants {
     public static final long VIDEO_PART_INFO_EXPIRE = 30 * ONE_MINUTE_MILLISECOND;
 
     /**
+     * 分P在线设备 zset key（后面拼 分P ID），member 为设备ID，score 为最后播放时间戳
+     */
+    public static final String REDIS_KEY_VIDEO_PLAY_COUNT = REDIS_KEY_PREFIX + "videoPlayCount:";
+
+    /**
+     * 最近被播放过的分P集合 key，member 为分P ID
+     */
+    public static final String REDIS_KEY_VIDEO_PLAY_PART_ID_LIST = REDIS_KEY_PREFIX + "videoPlayPartIdList";
+
+    /**
+     * 分P在线设备缓存时长（毫秒），有新的播放时重新计时
+     */
+    public static final long VIDEO_PLAY_COUNT_EXPIRE = 30 * ONE_MINUTE_MILLISECOND;
+
+    /**
+     * 设备在线心跳超时时间（毫秒），最后播放时间超过该时长的设备视为已离开
+     */
+    public static final long VIDEO_PLAY_DEVICE_EXPIRE = 8 * 1000L;
+
+    /**
      * 上传文件目录（相对项目文件夹）
      */
     public static final String FILE_FOLDER = "file/";

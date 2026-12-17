@@ -1,8 +1,10 @@
 package com.easylive.service.impl;
 
+import com.easylive.api.consumer.InteractClient;
 import com.easylive.component.RedisComponent;
 import com.easylive.entity.config.AppConfig;
 import com.easylive.entity.dto.SysSettingDto;
+import com.easylive.entity.dto.UserActionStatusDto;
 import com.easylive.entity.enums.*;
 import com.easylive.entity.po.VideoInfoPost;
 import com.easylive.entity.po.VideoPartInfo;
@@ -64,6 +66,9 @@ public class VideoInfoServiceImpl implements VideoInfoService {
 
 	@Resource
 	private AppConfig appConfig;
+
+	@Resource
+	private InteractClient interactClient;
 
 	/**
 	 * 根据条件查询列表
@@ -173,7 +178,55 @@ public class VideoInfoServiceImpl implements VideoInfoService {
 	 */
 	@Override
 	public Integer updatePlayCount(String videoId) {
-		return this.videoInfoMapper.updatePlayCount(videoId);
+		return this.updatePlayCount(videoId, 1);
+	}
+
+	/**
+	 * 播放量变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updatePlayCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updatePlayCount(videoId, count);
+	}
+
+	/**
+	 * 弹幕数变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updateBulletCommentCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updateBulletCommentCount(videoId, count);
+	}
+
+	/**
+	 * 评论数变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updateCommentCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updateCommentCount(videoId, count);
+	}
+
+	/**
+	 * 点赞数变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updateLikeCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updateLikeCount(videoId, count);
+	}
+
+	/**
+	 * 收藏数变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updateCollectCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updateCollectCount(videoId, count);
+	}
+
+	/**
+	 * 投币数变化（数据库层面 x=x+n，正式表还没有该视频时更新0行）
+	 */
+	@Override
+	public Integer updateCoinCount(String videoId, Integer count) {
+		return this.videoInfoMapper.updateCoinCount(videoId, count);
 	}
 
 	/**
@@ -220,6 +273,48 @@ public class VideoInfoServiceImpl implements VideoInfoService {
 			syncVideoPartInfo(videoInfoPost, partPostList);
 			deleteVideoPartFile(videoId);
 		}
+	}
+
+	/**
+	 * 视频详情：联表查UP主信息、当前用户是否关注了UP主，
+	 * 再调用 interact 补充当前用户是否点赞、投币、收藏
+	 * 补充失败（interact 不可用）只记日志，操作状态按未操作返回，不影响视频详情
+	 */
+	@Override
+	public VideoInfo getVideoInfoDetail(String videoId, String userId) {
+		// 联表查UP主信息，并查当前登录用户是否关注了UP主（未登录时 currentUserId 为空，关注状态为未关注）
+		VideoInfoQuery videoInfoQuery = new VideoInfoQuery();
+		videoInfoQuery.setVideoId(videoId);
+		videoInfoQuery.setQueryUserInfo(true);
+		videoInfoQuery.setQueryFocus(true);
+		videoInfoQuery.setCurrentUserId(userId);
+		List<VideoInfo> videoInfoList = this.findListByParam(videoInfoQuery);
+		if (videoInfoList == null || videoInfoList.isEmpty()) {
+			throw new BusinessException(ResponseCodeEnum.CODE_600);
+		}
+		VideoInfo videoInfo = videoInfoList.get(0);
+		if (videoInfo.getFocused() == null) {
+			videoInfo.setFocused(false);
+		}
+		// 未登录用户（userId 为空）必然没有操作记录
+		videoInfo.setLiked(false);
+		videoInfo.setCoined(false);
+		videoInfo.setCollected(false);
+		if (StringTools.isEmpty(userId)) {
+			return videoInfo;
+		}
+		try {
+			UserActionStatusDto userActionStatusDto = interactClient.getUserActionStatus(userId, videoId);
+			if (userActionStatusDto == null) {
+				return videoInfo;
+			}
+			videoInfo.setLiked(Boolean.TRUE.equals(userActionStatusDto.getLiked()));
+			videoInfo.setCoined(Boolean.TRUE.equals(userActionStatusDto.getCoined()));
+			videoInfo.setCollected(Boolean.TRUE.equals(userActionStatusDto.getCollected()));
+		} catch (Exception e) {
+			log.error("查询用户对视频的操作状态失败，videoId:{}, userId:{}", videoId, userId, e);
+		}
+		return videoInfo;
 	}
 
 	/**

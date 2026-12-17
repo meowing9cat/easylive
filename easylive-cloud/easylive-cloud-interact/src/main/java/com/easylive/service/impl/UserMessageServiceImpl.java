@@ -168,7 +168,6 @@ public class UserMessageServiceImpl implements UserMessageService {
 		// 2、确定接收人
 		String receiveUserId;
 		if (MessageTypeEnum.COMMENT == messageTypeEnum) {
-			// 评论消息：接收人是被回复评论的作者
 			if (replyCommentId == null) {
 				return;
 			}

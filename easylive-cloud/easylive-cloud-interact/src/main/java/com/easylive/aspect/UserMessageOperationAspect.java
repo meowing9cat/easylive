@@ -4,7 +4,9 @@ import com.easylive.annotation.RecordUserMessage;
 import com.easylive.component.RedisComponent;
 import com.easylive.entity.dto.UserInfoRedisDto;
 import com.easylive.entity.enums.MessageTypeEnum;
+import com.easylive.entity.po.VideoComment;
 import com.easylive.service.UserMessageService;
+import com.easylive.service.VideoCommentService;
 import com.easylive.utils.StringTools;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -43,6 +45,9 @@ public class UserMessageOperationAspect {
 
     @Resource
     private RedisComponent redisComponent;
+
+    @Resource
+    private VideoCommentService videoCommentService;
 
     /**
      * 切点：所有标记了 @RecordUserMessage 的方法

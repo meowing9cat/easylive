@@ -125,6 +125,16 @@
 		 SELECT count(1) FROM video_comment v <include refid="query_condition" />
 	</select>
 
+	<!-- 评论点赞数变化（数据库层面 x=x+n，点赞传正数、取消点赞传负数）-->
+	<update id="updateLikeCount">
+		update video_comment set like_count = ifnull(like_count, 0) + #{count} where comment_id = #{commentId}
+	</update>
+
+	<!-- 评论点踩数变化（数据库层面 x=x+n，点踩传正数、取消点踩传负数）-->
+	<update id="updateHateCount">
+		update video_comment set hate_count = ifnull(hate_count, 0) + #{count} where comment_id = #{commentId}
+	</update>
+
 	<!-- 插入 （匹配有值的字段）-->
 	<insert id="insert" parameterType="com.easylive.entity.po.VideoComment">
 		<selectKey keyProperty="bean.commentId" resultType="Integer" order="AFTER">

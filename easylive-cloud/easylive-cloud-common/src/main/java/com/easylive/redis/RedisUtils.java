@@ -207,5 +207,82 @@ public class RedisUtils<V> {
         return redisTemplate.execute(redisScript, keys, args);
     }
 
+    /**
+     * zset 中添加成员，成员已存在时更新分值
+     *
+     * @param key   键
+     * @param value 成员
+     * @param score 分值
+     * @return true 新增成功 false 成员已存在被更新
+     */
+    public boolean zadd(String key, V value, double score) {
+        try {
+            Boolean result = redisTemplate.opsForZSet().add(key, value, score);
+            return result != null && result;
+        } catch (Exception e) {
+            logger.error("zset设置redisKey:{},value:{}失败", key, value);
+            return false;
+        }
+    }
+
+    /**
+     * 获取 zset 的成员数量
+     *
+     * @param key 键
+     * @return 成员数量，key 不存在时返回 0
+     */
+    public long getZSetSize(String key) {
+        Long size = redisTemplate.opsForZSet().zCard(key);
+        return size == null ? 0 : size;
+    }
+
+    /**
+     * 删除 zset 中分值在 [min, max] 区间内的成员
+     *
+     * @param key 键
+     * @param min 最小分值（包含）
+     * @param max 最大分值（包含）
+     * @return 删除的成员数量
+     */
+    public long zsetRemoveRangeByScore(String key, double min, double max) {
+        Long count = redisTemplate.opsForZSet().removeRangeByScore(key, min, max);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * set 中添加成员（自动去重）
+     *
+     * @param key   键
+     * @param value 成员
+     * @return 新增的成员数量，成员已存在时返回 0
+     */
+    public long sadd(String key, V value) {
+        Long count = redisTemplate.opsForSet().add(key, value);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 获取 set 中的全部成员
+     *
+     * @param key 键
+     * @return 成员集合，key 不存在时返回空集合
+     */
+    public Set<V> getSetValues(String key) {
+        Set<V> values = redisTemplate.opsForSet().members(key);
+        return values == null ? new HashSet<>() : values;
+    }
+
+    /**
+     * 删除 set 中的成员
+     *
+     * @param key   键
+     * @param value 成员
+     * @return 删除的成员数量，成员不存在时返回 0
+     */
+    public long srem(String key, V value) {
+        Long count = redisTemplate.opsForSet().remove(key, value);
+        return count == null ? 0 : count;
+    }
+
 
 }

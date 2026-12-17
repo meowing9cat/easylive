@@ -47,6 +47,14 @@
 		<result column="last_update_time" property="lastUpdateTime"  />
 		<!--最后播放时间-->
 		<result column="last_play_time" property="lastPlayTime"  />
+		<!--UP主昵称（联表 user_info）-->
+		<result column="nick_name" property="nickName"  />
+		<!--UP主头像（联表 user_info）-->
+		<result column="avatar" property="avatar"  />
+		<!--UP主个性签名（联表 user_info）-->
+		<result column="signature" property="signature"  />
+		<!--当前登录用户是否已关注UP主（联表 user_focus）-->
+		<result column="focused" property="focused"  />
 	</resultMap>
 
 
@@ -57,6 +65,17 @@
 		 v.like_count,v.coin_count,v.collect_count,v.comment_count,v.bullet_comment_count,
 		 v.allow_comment,v.allow_bullet_comment,v.recommend_type,v.create_time,v.last_update_time,
 		 v.last_play_time
+	</sql>
+
+	<!-- 通用查询结果列（按需联表 UP主信息、关注信息）-->
+	<sql id="query_column_list">
+		<include refid="base_column_list" />
+		<if test="query.queryUserInfo">
+			,u.nick_name,u.avatar,u.signature
+		</if>
+		<if test="query.queryFocus">
+			,if(uf.id is null, 0, 1) focused
+		</if>
 	</sql>
 
 	<sql id="base_condition_filed">
@@ -170,7 +189,16 @@
 
 	<!-- 查询集合-->
 	<select id="selectList" resultMap="base_result_map" >
-		 SELECT <include refid="base_column_list" /> FROM video_info v <include refid="query_condition" />
+		 SELECT <include refid="query_column_list" /> FROM video_info v
+		 <!-- 需要时联表 user_info 查UP主昵称、头像、签名 -->
+		 <if test="query.queryUserInfo">
+			 left join user_info u on v.user_id = u.user_id
+		 </if>
+		 <!-- 需要时联表 user_focus 查当前登录用户是否关注了UP主（未登录时条件为空，查不到记录即未关注）-->
+		 <if test="query.queryFocus">
+			 left join user_focus uf on uf.be_followed_user_id = v.user_id and uf.follower_user_id = #{query.currentUserId,jdbcType=VARCHAR}
+		 </if>
+		 <include refid="query_condition" />
 		 <if test="query.orderBy!=null">
 			 order by ${query.orderBy}
 		 </if>
@@ -184,9 +212,34 @@
 		 SELECT count(1) FROM video_info v <include refid="query_condition" />
 	</select>
 
-	<!-- 播放量 +1（数据库层面自增，避免并发覆盖；正式表还可以不存该视频）-->
+	<!-- 播放量变化（数据库层面 x=x+n，避免并发覆盖；正式表还可以不存该视频）-->
 	<update id="updatePlayCount">
-		update video_info set play_count = ifnull(play_count, 0) + 1 where video_id = #{videoId}
+		update video_info set play_count = ifnull(play_count, 0) + #{count} where video_id = #{videoId}
+	</update>
+
+	<!-- 弹幕数变化（数据库层面 x=x+n，增加传正数、删除传负数）-->
+	<update id="updateBulletCommentCount">
+		update video_info set bullet_comment_count = ifnull(bullet_comment_count, 0) + #{count} where video_id = #{videoId}
+	</update>
+
+	<!-- 评论数变化（数据库层面 x=x+n，增加传正数、删除传负数）-->
+	<update id="updateCommentCount">
+		update video_info set comment_count = ifnull(comment_count, 0) + #{count} where video_id = #{videoId}
+	</update>
+
+	<!-- 点赞数变化（数据库层面 x=x+n，增加传正数、取消传负数）-->
+	<update id="updateLikeCount">
+		update video_info set like_count = ifnull(like_count, 0) + #{count} where video_id = #{videoId}
+	</update>
+
+	<!-- 收藏数变化（数据库层面 x=x+n，增加传正数、取消传负数）-->
+	<update id="updateCollectCount">
+		update video_info set collect_count = ifnull(collect_count, 0) + #{count} where video_id = #{videoId}
+	</update>
+
+	<!-- 投币数变化（数据库层面 x=x+n）-->
+	<update id="updateCoinCount">
+		update video_info set coin_count = ifnull(coin_count, 0) + #{count} where video_id = #{videoId}
 	</update>
 
 

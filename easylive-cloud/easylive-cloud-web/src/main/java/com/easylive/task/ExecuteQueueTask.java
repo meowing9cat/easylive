@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * 队列消费任务：启动时开一个线程，持续消费视频播放队列（播放量、播放历史）
- * TODO 播放量同步到 es
  */
 @Slf4j
 @Component
@@ -63,6 +63,36 @@ public class ExecuteQueueTask {
                     if (!sleep()) {
                         return;
                     }
+                }
+            }
+        });
+    }
+
+    /**
+     * 在线人数过期设备清理任务：启动时开一个线程，每1500毫秒清理一次
+     * 最近被播放过的分P中最后播放时间超过8秒的设备
+     */
+    @PostConstruct
+    public void cleanVideoPlayCount() {
+        ExecutorService executorService = Executors.newFixedThreadPool(1);
+        executorService.execute(() -> {
+            while (true) {
+                try {
+                    Set<String> partIdSet = redisComponent.getVideoPlayPartIdList();
+                    for (String partId : partIdSet) {
+                        try {
+                            // 删除 score 小于 当前时间-8秒 的设备
+                            redisComponent.removeExpiredVideoPlayCount(partId);
+                        } catch (Exception e) {
+                            // 单个分P异常不影响其它分P的清理
+                            log.error("清理分P在线人数过期设备失败，partId:{}", partId, e);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.error("清理视频在线人数过期设备失败", e);
+                }
+                if (!sleep()) {
+                    return;
                 }
             }
         });

@@ -87,6 +87,12 @@
 	<sql id="query_condition">
 	 <where>
 			<include refid="base_condition_filed" />
+			<if test="query.userIdList != null and query.userIdList.size() > 0">
+				and u.user_id in
+				<foreach collection="query.userIdList" item="item" open="(" separator="," close=")">
+					#{item}
+				</foreach>
+			</if>
 			<if test="query.userIdFuzzy!= null  and query.userIdFuzzy!=''">
 				 and  u.user_id like concat('%', #{query.userIdFuzzy}, '%')
 			</if>
@@ -659,11 +665,15 @@
 		select <include refid="base_column_list" /> from user_info u where nick_name=#{nickName}
 	</select>
 
-	<!-- 增加用户硬币（当前硬币、累计硬币同时增加）-->
+	<!-- 原子增减用户硬币：只改当前硬币，正数时累计硬币同步增加；
+		 限制更新后当前硬币不能为负数（硬币不够时更新0行），返回更新条数 -->
 	<update id="updateCoinCount">
-		 update user_info set current_coin_count = ifnull(current_coin_count, 0) + #{coinCount},
-			total_coin_count = ifnull(total_coin_count, 0) + #{coinCount}
+		 update user_info set current_coin_count = ifnull(current_coin_count, 0) + #{coinCount}
+		 <if test="coinCount &gt; 0">
+			, total_coin_count = ifnull(total_coin_count, 0) + #{coinCount}
+		 </if>
 		 where user_id = #{userId}
+			and ifnull(current_coin_count, 0) + #{coinCount} &gt;= 0
 	</update>
 
 </mapper>

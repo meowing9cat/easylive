@@ -25,4 +25,16 @@ public interface VideoCommentMapper<T,P> extends BaseMapper<T,P> {
 	 T selectByCommentId(@Param("commentId") Integer commentId);
 
 
+	/**
+	 * 评论点赞数变化（数据库层面 x=x+n，count 为变化数量，点赞传正数、取消点赞传负数）
+	 */
+	 Integer updateLikeCount(@Param("commentId") Integer commentId, @Param("count") Integer count);
+
+
+	/**
+	 * 评论点踩数变化（数据库层面 x=x+n，count 为变化数量，点踩传正数、取消点踩传负数）
+	 */
+	 Integer updateHateCount(@Param("commentId") Integer commentId, @Param("count") Integer count);
+
+
 }

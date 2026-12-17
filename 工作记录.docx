@@ -8,7 +8,6 @@ kibana地址：http://localhost:5601/
 （canal要到具体目录里面运行）
 canalDeployer路径：D:\Software_for_English\Canal\CanalDeployer\bin\startup.bat
 canalAdapter路径：D:\Software_for_English\Canal\CanalAdapter\bin\startup.bat
-deepseek harness:npx @deepseek-ai/dsh web
 update memory bank
 /smol 压缩上下文
 *
@@ -161,3 +160,13 @@ esMapping:
 完成了管理员审核视频
 
 完成了切面注解消息发送
+-
+完成了视频信息获取
+
+完成了分P在线人数
+
+完成了弹幕发送和获取
+
+完成了评论发送和获取
+
+完成了交互

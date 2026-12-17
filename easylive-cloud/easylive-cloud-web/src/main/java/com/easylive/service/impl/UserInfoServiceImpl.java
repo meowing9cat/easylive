@@ -304,4 +304,20 @@ public class UserInfoServiceImpl implements UserInfoService {
 		}
 		this.userInfoMapper.updateCoinCount(userId, coinCount);
 	}
+
+	/**
+	 * 原子增减用户硬币：正数增加（当前硬币、累计硬币同时增加），负数减少（只减当前硬币）；
+	 * 更新后当前硬币不能为负数（硬币不够时不更新，返回0）
+	 *
+	 * @param userId    用户ID
+	 * @param coinCount 硬币变化数量（增加传正数，减少传负数）
+	 * @return 更新条数
+	 */
+	@Override
+	public Integer updateCoinCount(String userId, Integer coinCount) {
+		if (StringTools.isEmpty(userId) || coinCount == null || coinCount == 0) {
+			return 0;
+		}
+		return this.userInfoMapper.updateCoinCount(userId, coinCount);
+	}
 }

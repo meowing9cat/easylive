@@ -5,6 +5,7 @@ import com.easylive.controller.ABaseController;
 import com.easylive.entity.constants.Constants;
 import com.easylive.entity.enums.TransferResultEnum;
 import com.easylive.entity.enums.VideoStatusEnum;
+import com.easylive.entity.po.VideoInfo;
 import com.easylive.entity.po.VideoInfoPost;
 import com.easylive.entity.po.VideoPartInfo;
 import com.easylive.entity.po.VideoPartInfoPost;
@@ -156,6 +157,67 @@ public class VideoInfoApi extends ABaseController {
         result.setFileSize(videoPartInfoPost.getFileSize());
         result.setDuration(videoPartInfoPost.getDuration());
         return result;
+    }
+
+    /**
+     * 根据分P ID查询所属视频信息（interact 发弹幕/加载弹幕时调用：检查视频是否存在、是否允许发弹幕）
+     * 分P ID 先定位到视频ID，再查正式表（弹幕只针对已发布的视频，正式表没有该视频时返回 null）
+     */
+    @PostMapping("/getVideoInfoByPartId")
+    public VideoInfo getVideoInfoByPartId(@RequestParam String partId) {
+        VideoPartInfo videoPartInfo = videoPartInfoService.getVideoPartInfoByPartId(partId);
+        if (videoPartInfo == null) {
+            return null;
+        }
+        return videoInfoService.getVideoInfoByVideoId(videoPartInfo.getVideoId());
+    }
+
+    /**
+     * 根据视频ID查询视频信息（interact 发评论、发弹幕时调用，只查正式表）
+     */
+    @PostMapping("/getVideoInfoByVideoId")
+    public VideoInfo getVideoInfoByVideoId(@RequestParam String videoId) {
+        return videoInfoService.getVideoInfoByVideoId(videoId);
+    }
+
+    /**
+     * 视频弹幕数变化（interact 弹幕入库/删除后调用，数据库内 x=x+n，count 为变化数量）
+     */
+    @PostMapping("/updateBulletCommentCount")
+    public void updateBulletCommentCount(@RequestParam String videoId, @RequestParam Integer count) {
+        videoInfoService.updateBulletCommentCount(videoId, count);
+    }
+
+    /**
+     * 视频评论数变化（interact 一级评论入库/删除后调用，数据库内 x=x+n，count 为变化数量）
+     */
+    @PostMapping("/updateCommentCount")
+    public void updateCommentCount(@RequestParam String videoId, @RequestParam Integer count) {
+        videoInfoService.updateCommentCount(videoId, count);
+    }
+
+    /**
+     * 视频点赞数变化（interact 点赞/取消点赞后调用，数据库内 x=x+n，count 为变化数量）
+     */
+    @PostMapping("/updateLikeCount")
+    public void updateLikeCount(@RequestParam String videoId, @RequestParam Integer count) {
+        videoInfoService.updateLikeCount(videoId, count);
+    }
+
+    /**
+     * 视频收藏数变化（interact 收藏/取消收藏后调用，数据库内 x=x+n，count 为变化数量）
+     */
+    @PostMapping("/updateCollectCount")
+    public void updateCollectCount(@RequestParam String videoId, @RequestParam Integer count) {
+        videoInfoService.updateCollectCount(videoId, count);
+    }
+
+    /**
+     * 视频投币数变化（interact 投币后调用，数据库内 x=x+n，count 为变化数量）
+     */
+    @PostMapping("/updateCoinCount")
+    public void updateCoinCount(@RequestParam String videoId, @RequestParam Integer count) {
+        videoInfoService.updateCoinCount(videoId, count);
     }
 }
 

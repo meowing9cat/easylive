@@ -9,6 +9,20 @@ localhost:7071/admin/setting/setSysSetting
 localhost:7071/admin/file/getResource
 localhost:7071/admin/file/videoResource/{partId}
 localhost:7071/admin/file/videoResource/{partId}/{ts}
+localhost:7071/interact/bulletComment/postBulletComment
+localhost:7071/interact/bulletComment/loadBulletComment
+localhost:7071/interact/bulletComment/delBulletComment
+localhost:7071/interact/comment/postComment
+localhost:7071/interact/comment/loadComment
+localhost:7071/interact/comment/loadChildComment
+localhost:7071/interact/comment/pinComment
+localhost:7071/interact/comment/unpinComment
+localhost:7071/interact/comment/delComment
+localhost:7071/interact/userAction/doCommentLike
+localhost:7071/interact/userAction/doCommentHate
+localhost:7071/interact/userAction/doVideoLike
+localhost:7071/interact/userAction/doVideoCollect
+localhost:7071/interact/userAction/doVideoCoin
 localhost:7071/file/getUploadId
 localhost:7071/file/uploadChunk
 localhost:7071/file/delUploadVideoPart
@@ -21,16 +35,33 @@ localhost:7071/web/account/register
 localhost:7071/web/account/login
 localhost:7071/web/account/autoLogin
 localhost:7071/web/uCenter/postVideo
+localhost:7071/web/video/getRecommendedVideo
+localhost:7071/web/video/getVideoInfoList
+localhost:7071/web/video/getVideoInfo
+localhost:7071/web/video/getVideoPartInfoList
+localhost:7071/web/video/getVideoCurrentPlayCount
 
 admin
     /inner/category/getCategoryList
 web 
+    /inner/userInfo/getUserInfoByUserIdList
+    /inner/userInfo/updateCoinCount
     /inner/video/transferVideoPart4Db
     /inner/video/getVideoInfoList
     /inner/video/getVideoPartInfoByPartId
     /inner/video/getVideoInfoByVideoId
+    /inner/video/getPendingVideoInfoList
+    /inner/video/auditVideoStatus
+    /inner/video/getVideoInfoPostByVideoId
+    /inner/video/getVideoInfoByPartId
+    /inner/video/updateBulletCommentCount
+    /inner/video/updateCommentCount
+    /inner/video/updateLikeCount
+    /inner/video/updateCollectCount
+    /inner/video/updateCoinCount
 interact
     /inner/userMessage/sendUserMessage
+    /inner/userAction/getUserActionStatus
 resource
     /inner/file/getResource
     /inner/file/videoResource/{partId}

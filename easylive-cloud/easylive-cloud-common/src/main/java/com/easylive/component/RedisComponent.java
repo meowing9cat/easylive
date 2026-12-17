@@ -22,8 +22,10 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -391,6 +393,76 @@ public class RedisComponent {
         // 参数统一转成字符串传入，脚本内会去掉序列化可能带上的引号，避免不同参数序列化方式的影响
         return redisUtils.executeLua(LUA_UPDATE_UPLOAD_FILE_INFO, Collections.singletonList(key),
                 String.valueOf(chunkNo), String.valueOf(size));
+    }
+
+    /**
+     * 视频播放心跳：记录设备在该分P下的播放时间戳（在线人数统计用），并把分P加入最近播放集合
+     *
+     * @param partId   分P ID
+     * @param deviceId 设备ID
+     * @return true 表示 zset 中原来没有该设备，即刚开始播放
+     */
+    public boolean addVideoPlayCount(String partId, String deviceId) {
+        if (StringTools.isEmpty(partId) || StringTools.isEmpty(deviceId)) {
+            return false;
+        }
+        String key = Constants.REDIS_KEY_VIDEO_PLAY_COUNT + partId;
+        // member 为设备ID，score 为当前时间戳；zadd 返回 true 表示新加入（之前不在 zset 中）
+        boolean newPlay = redisUtils.zadd(key, deviceId, System.currentTimeMillis());
+        // 有新播放时更新存活时间（30分钟）
+        redisUtils.expire(key, Constants.VIDEO_PLAY_COUNT_EXPIRE);
+        // 记录最近被播放过的分P（集合去重）
+        redisUtils.sadd(Constants.REDIS_KEY_VIDEO_PLAY_PART_ID_LIST, partId);
+        return newPlay;
+    }
+
+    /**
+     * 获取分P当前的在线设备数量（先把当前设备的播放时间戳更新为当前时间）
+     *
+     * @param partId   分P ID
+     * @param deviceId 设备ID
+     * @return 在线设备数量
+     */
+    public long getVideoPlayCount(String partId, String deviceId) {
+        addVideoPlayCount(partId, deviceId);
+        return redisUtils.getZSetSize(Constants.REDIS_KEY_VIDEO_PLAY_COUNT + partId);
+    }
+
+    /**
+     * 获取最近被播放过的分P ID集合（清理在线人数过期设备用）
+     *
+     * @return 分P ID集合，不存在时返回空集合
+     */
+    public Set<String> getVideoPlayPartIdList() {
+        Set<Object> partIdSet = redisUtils.getSetValues(Constants.REDIS_KEY_VIDEO_PLAY_PART_ID_LIST);
+        Set<String> resultSet = new HashSet<>();
+        if (partIdSet == null) {
+            return resultSet;
+        }
+        for (Object partId : partIdSet) {
+            resultSet.add(String.valueOf(partId));
+        }
+        return resultSet;
+    }
+
+    /**
+     * 清理分P在线设备中已过期的设备（最后播放时间早于当前时间-8秒的设备），
+     * zset 被清空（key 随之删除）时把该分P从最近播放集合中移除，避免无意义的轮询
+     * 注意：若在删除期间恰好有新设备播放，心跳会重新把分P加入集合，不会漏清理
+     *
+     * @param partId 分P ID
+     */
+    public void removeExpiredVideoPlayCount(String partId) {
+        if (StringTools.isEmpty(partId)) {
+            return;
+        }
+        String key = Constants.REDIS_KEY_VIDEO_PLAY_COUNT + partId;
+        long expireTime = System.currentTimeMillis() - Constants.VIDEO_PLAY_DEVICE_EXPIRE;
+        redisUtils.zsetRemoveRangeByScore(key, 0, expireTime);
+        // zset 中已没有在线设备（redis 中空 zset 会被自动删除）
+        if (!redisUtils.keyExists(key)) {
+            redisUtils.srem(Constants.REDIS_KEY_VIDEO_PLAY_PART_ID_LIST, partId);
+        }
     }
 
 }

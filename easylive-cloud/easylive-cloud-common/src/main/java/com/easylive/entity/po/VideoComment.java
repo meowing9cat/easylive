@@ -77,6 +77,16 @@ public class VideoComment implements Serializable {
 	 */
 	private Integer hateCount;
 
+	/**
+	 * 评论用户昵称（非数据库字段，查询时由 interact 批量调 web 内部接口补充）
+	 */
+	private String nickName;
+
+	/**
+	 * 评论用户头像（非数据库字段，查询时由 interact 批量调 web 内部接口补充）
+	 */
+	private String avatar;
+
 
 	public void setCommentId(Integer commentId){
 		this.commentId = commentId;
@@ -172,6 +182,22 @@ public class VideoComment implements Serializable {
 
 	public Integer getHateCount(){
 		return this.hateCount;
+	}
+
+	public void setNickName(String nickName){
+		this.nickName = nickName;
+	}
+
+	public String getNickName(){
+		return this.nickName;
+	}
+
+	public void setAvatar(String avatar){
+		this.avatar = avatar;
+	}
+
+	public String getAvatar(){
+		return this.avatar;
 	}
 
 	@Override

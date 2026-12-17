@@ -26,9 +26,39 @@ public interface VideoInfoMapper<T,P> extends BaseMapper<T,P> {
 
 
 	/**
-	 * 播放量 +1（只按视频ID更新正式表，正式表还没有该视频时更新0行）
+	 * 播放量变化（数据库层面 x=x+n，count 为变化数量；正式表还没有该视频时更新0行）
 	 */
-	 Integer updatePlayCount(@Param("videoId") String videoId);
+	 Integer updatePlayCount(@Param("videoId") String videoId, @Param("count") Integer count);
+
+
+	/**
+	 * 弹幕数变化（数据库层面 x=x+n，count 为变化数量，增加传正数、删除传负数）
+	 */
+	 Integer updateBulletCommentCount(@Param("videoId") String videoId, @Param("count") Integer count);
+
+
+	/**
+	 * 评论数变化（数据库层面 x=x+n，count 为变化数量，增加传正数、删除传负数）
+	 */
+	 Integer updateCommentCount(@Param("videoId") String videoId, @Param("count") Integer count);
+
+
+	/**
+	 * 点赞数变化（数据库层面 x=x+n，count 为变化数量，增加传正数、取消传负数）
+	 */
+	 Integer updateLikeCount(@Param("videoId") String videoId, @Param("count") Integer count);
+
+
+	/**
+	 * 收藏数变化（数据库层面 x=x+n，count 为变化数量，增加传正数、取消传负数）
+	 */
+	 Integer updateCollectCount(@Param("videoId") String videoId, @Param("count") Integer count);
+
+
+	/**
+	 * 投币数变化（数据库层面 x=x+n，count 为变化数量）
+	 */
+	 Integer updateCoinCount(@Param("videoId") String videoId, @Param("count") Integer count);
 
 
 }

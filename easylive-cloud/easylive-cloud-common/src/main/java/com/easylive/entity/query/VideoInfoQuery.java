@@ -136,6 +136,21 @@ public class VideoInfoQuery extends BaseParam {
 
 	private String lastPlayTimeEnd;
 
+	/**
+	 * 是否联表查询UP主信息（昵称、头像、签名），非数据库字段
+	 */
+	private Boolean queryUserInfo;
+
+	/**
+	 * 是否联表查询当前用户是否关注了UP主，非数据库字段
+	 */
+	private Boolean queryFocus;
+
+	/**
+	 * 当前登录用户ID（查询关注关系用，未登录为空），非数据库字段
+	 */
+	private String currentUserId;
+
 
 	public void setVideoId(String videoId){
 		this.videoId = videoId;
@@ -396,6 +411,30 @@ public class VideoInfoQuery extends BaseParam {
 
 	public String getLastPlayTimeEnd(){
 		return this.lastPlayTimeEnd;
+	}
+
+	public void setQueryUserInfo(Boolean queryUserInfo){
+		this.queryUserInfo = queryUserInfo;
+	}
+
+	public Boolean getQueryUserInfo(){
+		return this.queryUserInfo;
+	}
+
+	public void setQueryFocus(Boolean queryFocus){
+		this.queryFocus = queryFocus;
+	}
+
+	public Boolean getQueryFocus(){
+		return this.queryFocus;
+	}
+
+	public void setCurrentUserId(String currentUserId){
+		this.currentUserId = currentUserId;
+	}
+
+	public String getCurrentUserId(){
+		return this.currentUserId;
 	}
 
 }

@@ -1,7 +1,7 @@
 # EasyLive 项目核心（Project Core）
 
 > 半静态信息：项目定位、技术栈、架构、约定、数据模型。动态进度见 `session_state.md`。
-> 最后更新：2026-12-10
+> 最后更新：2026-12-17
 
 ## 1. 项目简介
 
@@ -44,7 +44,7 @@ e:\workspace\easylive\
 | 注册/配置 | Nacos 2.x（`127.0.0.1:8848`），`spring-cloud-starter-bootstrap` 提前加载 `bootstrap.yml` |
 | 网关 | Spring Cloud Gateway 3.1.9（WebFlux） |
 | 服务调用 | OpenFeign（版本交由 `spring-cloud-dependencies` 管理，已移除 2.2.2.RELEASE 覆盖）+ feign-okhttp 10.2.0 + LoadBalancer |
-| 分布式事务 | Seata 1.6.1（依赖已声明，代码尚未接入） |
+| 分布式事务 | Seata 1.6.1（**已接入**）：interact 评论/弹幕/行为用 `@GlobalTransactional`，把本服务写库与 web 侧计数/硬币的 Feign 内部接口放在一个全局事务里；需要 Nacos 里配置 seata（`seata.tx-service-group` 等）与 `seata` 库 |
 | 持久层 | MyBatis Starter 1.3.2 + MySQL Connector 8.0.23，手写 XML |
 | 缓存 | Spring Data Redis（Lettuce），JSON 序列化 |
 | 搜索 | spring-boot-starter-data-elasticsearch（`es.version=3.3.2`），代码用 `RestHighLevelClient` |
@@ -92,7 +92,7 @@ easylive-cloud-gateway → base       （只用 Constants/ResponseVO/JsonUtils/B
 | --- | --- |
 | admin | `category_info` |
 | web | `user_info`、`video_info`、`video_info_post`、`video_part_info`、`video_part_info_post`、`user_focus`、`user_video_series`、`user_video_series_video`、`video_play_history`、`statistics_info`、`sys_setting` |
-| interact | `video_bullet_comment`、`video_comment`、`user_action`、`user_message`（当前只有 `user_message` 有业务代码） |
+| interact | `video_bullet_comment`、`video_comment`、`user_action`、`user_message` |
 
 - 只能在本服务可访问的表之间联表；访问他域必须 Feign 调 `/inner/**` 内部接口。
 - 跨域读取靠冗余列：`video_comment.video_user_id`、`user_action.video_user_id`、`video_part_info.user_id`、`user_video_series_video.user_id`。
@@ -121,20 +121,25 @@ easylive-cloud-gateway → base       （只用 Constants/ResponseVO/JsonUtils/B
 | admin → web | `VideoClient`（`SERVER_NAME_WEB`） | `POST /inner/video/getPendingVideoInfoList`、`POST /inner/video/auditVideoStatus` |
 | admin → interact | `InteractClient`（`SERVER_NAME_INTERACT`） | `POST /inner/userMessage/sendUserMessage` |
 | admin → resource | `ResourceClient`（`SERVER_NAME_RESOURCE`，返回 `feign.Response`） | `GET /inner/file/getResource`、`GET /inner/file/videoResource/{partId}`、`GET /inner/file/videoResource/{partId}/{ts:.+}` |
-| interact → web | `VideoClient`（`SERVER_NAME_WEB`） | `POST /inner/video/getVideoInfoPostByVideoId` |
+| interact → web | `VideoClient`（`SERVER_NAME_WEB`） | `POST /inner/video/getVideoInfoPostByVideoId`、`getVideoInfoByVideoId`、`getVideoInfoByPartId`、`updateBulletCommentCount`、`updateCommentCount`、`updateLikeCount`、`updateCollectCount`、`updateCoinCount`（后 5 个参数都是 `videoId` + `count`） |
+| interact → web | `UserInfoClient`（`SERVER_NAME_WEB`，`contextId="interactUserInfoClient"`，避免与 VideoClient bean 重名） | `POST /inner/userInfo/getUserInfoByUserIdList`（`@RequestBody List<String>`，补评论昵称头像）、`POST /inner/userInfo/updateCoinCount(userId, coinCount)` 返回 `Integer` 更新条数（0=硬币不足） |
+| web → interact | `InteractClient`（`SERVER_NAME_INTERACT`） | `POST /inner/userAction/getUserActionStatus(userId, videoId)` → `UserActionStatusDto{liked,coined,collected}`（视频详情用） |
 | resource → web | `VideoClient`（`SERVER_NAME_WEB`） | `POST /inner/video/transferVideoPart4Db`、`POST /inner/video/getVideoPartInfoByPartId` |
 | web → admin | `CategoryClient`（`SERVER_NAME_ADMIN`） | `POST /inner/category/getCategoryList`（分类缓存为空时用，admin 侧会先重建缓存） |
 
-- 提供方：web `api/provider/VideoInfoApi`、admin `api/provider/CategoryApi`、resource `api/provider/ResourceApi`（内部复用 `FileController`，`@GetMapping`）、interact `api/provider/UserMessageApi`。
+- 提供方：web `api/provider/VideoInfoApi`、`UserInfoApi`；admin `CategoryApi`；resource `ResourceApi`（内部复用 `FileController`，`@GetMapping`）；interact `UserMessageApi`、`UserActionApi`。
+- **计数写入方唯一**：视频 6 个计数只在 web 的 `video_info` 上改（interact 一律 Feign 调 `/inner/video/updateXxxCount`，SQL 都是 `ifnull(x,0)+#{count}`）；硬币只在 web 的 `user_info` 上改（`/inner/userInfo/updateCoinCount`）。
 - 内部接口签名必须与服务端一一对应（`@RequestParam` 名称要写出来）；文件类内部接口返回 `feign.Response`，调用方把流写进自己的响应。
 
-**消息通知（2026-12-10 已落地）**
+**消息通知（2026-12-10 已落地，2026-12-17 补充互动入口）**
 
 - 注解 `com.easylive.annotation.RecordUserMessage(messageType = MessageTypeEnum.XXX)`，切点 `@annotation(...)`，`@Around` 里**先 `proceed()` 拿原方法结果**，再在 `try/catch` 中发消息（发消息失败只记 error 日志，绝不影响原结果）。
 - admin `aspect/UserMessageOperationAspect`：按参数名取 `videoId/replyCommentId/content/reason`（`DefaultParameterNameDiscoverer`），`InteractClient` → interact `UserMessageApi` → `UserMessageService.sendUserMessage`，**发送人为空（系统消息）**。
 - interact `aspect/UserMessageOperationAspect`：请求头 `token` → `RedisComponent.getTokenUserInfo` 得发送人，直接调本服务 `sendUserMessage`（`user_message` 归属 interact，不跨服务）。
-- `sendUserMessage(sendUserId, videoId, messageType, replyCommentId, content, reason)`：Feign 查稿件（`video_info_post`，审核失败的视频也有行）→ 查不到不发；`COMMENT` 的接收人是被回复评论作者（`video_comment.user_id`），其余接收人是 up 主；`receiveUserId == sendUserId` 不发；**系统消息不去重（可重复），其它类型按 `videoId + messageType + receiveUserId + sendUserId` 已存在则不发**；`extend_json` 存 `{auditStatus, reason}`（系统）或 `{content}`（评论）；`read_type = MessageReadTypeEnum.UNREAD`、`create_time = now`。
-- 已标注入口：admin `POST /video/auditVideoStatus`（`MessageTypeEnum.SYS`）。interact 的评论/点赞/收藏/投币接口还没实现，实现时加注解即可，参数名保持 `videoId`、`replyCommentId`、`content` 约定。
+- `sendUserMessage(sendUserId, videoId, messageType, replyCommentId, content, reason)`：Feign 查稿件（`video_info_post`，审核失败的视频也有行）→ 查不到不发；接收人：`COMMENT`，或 `LIKE` 且 `replyCommentId != null`（评论点赞）→ 评论作者（`video_comment.user_id`，需 `replyCommentId` 有值，查不到不发）；其余（`LIKE` 视频点赞、`COLLECTION`、`COIN`、`SYS`）→ up 主；`receiveUserId == sendUserId` 不发；**系统消息不去重（可重复），其它类型按 `videoId + messageType + receiveUserId + sendUserId` 已存在则不发**；`extend_json` 存 `{auditStatus, reason}`（系统）或 `{content}`（评论）；`read_type = MessageReadTypeEnum.UNREAD`、`create_time = now`。
+- 已标注入口：admin `POST /video/auditVideoStatus`（SYS）；interact `POST /comment/postComment`（COMMENT）、`POST /userAction/doVideoLike`（LIKE）、`doVideoCollect`（COLLECTION）、`doVideoCoin`（COIN）。
+- interact 切面补充（2026-12-17）：方法参数没有 `videoId` 但有 `commentId` 时，按 `commentId` 查评论补出 `videoId`，并把 `commentId` 当 `replyCommentId` 传给 `sendUserMessage`——评论点赞靠这条规则把消息发给评论作者（`doCommentLike` 未加注解，见下）；**评论点踩没有消息类型，不发消息**。
+- 已知缺口：`doCommentLike` 方法上目前没加 `@RecordUserMessage`（若要评论点赞消息，需补注解 `LIKE`，切面已能自动补 videoId/commentId）。
 
 **配置体系**
 
@@ -220,6 +225,8 @@ return new PaginationResultVO(count, page.getPageSize(), page.getPageNo(), page.
 | `easylive:queue:videoPartDel:{videoId}` | list，待删除分P目录（相对项目文件夹路径），审核通过时消费并 `cleanDelPartList` | 7 天 |
 | `easylive:queue:videoPlay` | list，播放信息 `VideoPlayInfoDto`（videoId/partIndex/userId），`rpop` 后由 web `ExecuteQueueTask` 消费 | 不过期 |
 | `easylive:videoPartInfo:{partId}` | `VideoPartInfo`，只缓存 `filePath` 有值的分P，resource 播放接口优先读它 | 30 分钟 |
+| `easylive:videoPlayCount:{partId}` | zset，member=设备ID、score=最后播放心跳时间戳（在线人数），有新播放就续期；web `ExecuteQueueTask.cleanVideoPlayCount` 每 1.5s 删 score 早于「当前-8s」的设备 | 30 分钟 |
+| `easylive:videoPlayPartIdList` | set，最近被播放过的分P ID（在线人数清理任务遍历用，`Constants.REDIS_KEY_VIDEO_PLAY_PART_ID_LIST`） | 不过期 |
 
 - `UploadFileDto.filePath` = `file/temp/YYYYMMDD/{userId}{uploadId}`，分片按 `1..N` 命名存于该目录；分片登记走 Lua 脚本（`updateUploadFileInfo`）原子累加 fileSize 并去重分片号。
 - 队列均为 Redis list：`videoPartTransfer` 由 resource `ExecuteQueueTask` 消费，`videoPlay` 由 web `ExecuteQueueTask` 消费，`videoPartDel:{videoId}` 由审核通过时同步消费（删目录后清 key）。
@@ -240,7 +247,8 @@ return new PaginationResultVO(count, page.getPageSize(), page.getPageNo(), page.
 - `AppConfig.getProjectFolder()` 统一处理上传根目录（自动补 `/`）；常量 `Constants.M3U8=".m3u8"`、`Constants.TS=".ts"`、`Constants.IMAGE_THUMBNAIL_SUFFIX="_thumbnail.jpg"`。
 - 媒体工具：`FFmpegUtils`（getVideoInfoDuration/getVideoCodec/convertHevc2Mp4/convertVideo2Ts/createImageThumbnail）、`ProcessUtils`（执行外部进程，日志受 `showFFmegLog` 控制），已由 resource 调用。
 - 转码管线（resource）：`ExecuteQueueTask.@PostConstruct` 起单线程 `while(true)` 轮询 `REDIS_KEY_VIDEO_PART_TRANSFER_QUEUE`（`rpop`），队列为空或 `transferVideoPart` 返回 false 时 sleep 1500ms；`TransferFileComponent.transferVideoPart` 做「搬目录 file/temp → file/video → 分片合并成 temp.mp4（1MB 缓冲，合并后删分片）→ 取时长/大小 → HEVC 转 mp4 → 转 ts+m3u8 → 删源文件」，成功后 `file_path = 分P目录`，finally 里 Feign 回写 web。
-- 播放队列（web）：`task/ExecuteQueueTask` 起单线程轮询 `easylive:queue:videoPlay`（空队列 sleep 1.5s），每条形如「`video_info.play_count + 1`（按 videoId，正式表没有则更新 0 行）+ 登录用户 upsert `video_play_history`」；播放量同步 ES 仍是 TODO。
+- 播放队列（web）：`task/ExecuteQueueTask` 起单线程轮询 `easylive:queue:videoPlay`（空队列 sleep 1.5s），每条形如「`video_info.play_count + 1`（按 videoId，正式表没有则更新 0 行）+ 登录用户 upsert `video_play_history`」；播放量同步 ES 仍是 TODO。同文件 `cleanVideoPlayCount` 另起线程每 1.5s 清理 `easylive:videoPlayCount:{partId}` 中 8 秒无心跳的设备。
+- 在线人数心跳（web）：`POST /video/getVideoCurrentPlayCount(partId, deviceId)` 由前端每 6 秒调一次，`RedisComponent.addVideoPlayCount` 写 zset 并判断「该设备是否首次」，**首次（刚开始播放）时顺带把所属视频 `play_count + 1`**（与播放队列的 +1 可能重复，见 §8）。
 - 文件读取（resource `FileController`，均为 `@GetMapping`）：`/getResource`（图片 30 天缓存 + `FileTypeEnum` 校验后缀 + `StringTools.checkPathLegal` 防目录穿越）、`/videoResource/{partId}`（m3u8，`application/vnd.apple.mpegurl`，`Cache-Control: max-age=3600`，同时把 `VideoPlayInfoDto` 入播放队列）、`/videoResource/{partId}/{ts:.+}`（ts，`video/mp2t`）；分P信息先读 `easylive:videoPartInfo:{partId}`，未命中 Feign web `getVideoPartInfoByPartId` 再写缓存，`filePath` 为空视为不存在。
 - admin `FileController`（`/admin/file/**`）只是转发：`ResourceClient` 拿到 `feign.Response`，把 `Content-Type/Content-Length/Cache-Control` 拷到当前响应再写字节；`Content-Type` 含 `json` 视为 resource 报错，抛“文件不存在”。
 
@@ -277,8 +285,9 @@ return new PaginationResultVO(count, page.getPageSize(), page.getPageNo(), page.
 3. **计数三处对账**：`video_info.*_count`（MySQL）、ES 文档字段、明细表。以明细为准、定时任务回算。
 4. **无外键、无逻辑删除**：删视频需自行级联清分P、历史、合集归属、ES 文档，并 Feign 通知 interact。
 5. **ID 规则**：`user_id`/`video_id` 为 10 位随机串，`part_id` 20 位、`upload_id` 15 位，其余自增；不要假设 ID 是数字。
-6. **枚举现状**：`com.easylive.entity.enums` 有 `ResponseCodeEnum`(base)、`DateTimePatternEnum`、`UserStatusEnum`、`SearchOrderTypeEnum`、`VideoOrderTypeEnum`、`VideoStatusEnum`、`TransferResultEnum`、`UpdateTypeEnum`、`AllowCommentEnum`、`AllowBulletCommentEnum`、`VideoRecommendTypeEnum`、`FileTypeEnum`、`MessageTypeEnum`、`MessageReadTypeEnum`、`PageSize`；**没有** `UserActionTypeEnum`，写互动逻辑前可自行补。
-7. **状态一律用枚举**：视频状态、分P转码状态、分P更新状态禁止再写魔法数字。DB 字段仍是 `Integer`，写库用 `XxxEnum.XXX.getStatus()/getTransferResult()/getUpdateType()`，读库用 `getByStatus/getByTransferResult/getByUpdateType` 转枚举后 `==` 比较（与 `UserStatusEnum` 用法一致）。
+6. **枚举现状**：`com.easylive.entity.enums` 有 `ResponseCodeEnum`(base)、`DateTimePatternEnum`、`UserStatusEnum`、`SearchOrderTypeEnum`、`VideoOrderTypeEnum`、`VideoStatusEnum`、`TransferResultEnum`、`UpdateTypeEnum`、`AllowCommentEnum`、`AllowBulletCommentEnum`、`VideoRecommendTypeEnum`、`FileTypeEnum`、`MessageTypeEnum`、`MessageReadTypeEnum`、`UserActionTypeEnum`(0评论赞/1评论踩/2视频赞/3视频收藏/4视频投币)、`CommentOrderTypeEnum`(0最新/1最热，带 orderBy)、`CommentTopTypeEnum`(0否/1是)、`PageSize`。
+7. **互动实现口径**：`user_action` 里 `comment_id = 0` 表示操作视频本身；评论赞/踩互斥（点一边先去掉另一边）；投币不允许取消（已投过直接返回，不报错），`action_count` 只允许 1~2；重复操作/越权统一抛 `BusinessException(ResponseCodeEnum.CODE_600)` 或中文提示。
+8. **状态一律用枚举**：视频状态、分P转码状态、分P更新状态禁止再写魔法数字。DB 字段仍是 `Integer`，写库用 `XxxEnum.XXX.getStatus()/getTransferResult()/getUpdateType()`，读库用 `getByStatus/getByTransferResult/getByUpdateType` 转枚举后 `==` 比较（与 `UserStatusEnum` 用法一致）。
 
 ## 7. 构建、运行与前置依赖
 
@@ -315,6 +324,10 @@ cd e:\workspace\easylive\easylive-front\easylive-front-admin  # npm install; npm
 16. **文件类接口是 `@PostMapping` 约定的例外**（统一 `@GetMapping`），因为要直接往响应流写文件；admin 侧不读本地文件，转发 resource 的 `feign.Response`。
 17. **`user_message.message_type` 与 `MessageTypeEnum` 都是 0 基**（0 系统 / 1 点赞 / 2 收藏 / 3 评论 / 4 投币），`read_type` 0 未读 / 1 已读，写代码不要再按 1 基。
 18. **ES 依赖 Canal**：Canal 没起来时 `video_info` 有数据但搜不到，「发布成功查不到」不是代码问题。
+19. **播放量可能双计**：resource `/videoResource/{partId}`（m3u8 请求）把播放信息入队让 web +1，同时 web `/video/getVideoCurrentPlayCount` 首次心跳也会 +1；联调时确认保留哪一条路径（当前两处都在）。
+20. **Seata 前置**：interact 的评论/弹幕/行为方法都标了 `@GlobalTransactional`，Nacos 必须有 `seata.tx-service-group` 等配置且 `seata` 库可用，否则调用直接报错；Feign 内部接口被全局事务代理时走的是 web 侧普通 `@Transactional` 分支。
+21. **web 视频详情依赖 interact**：`getVideoInfoDetail` 调 `InteractClient.getUserActionStatus` 失败只记 error 日志，`liked/coined/collected` 按 `false` 返回（降级）；`focused` 由 `video_info` 联表 `user_focus` 得到。
+22. **消息参数名约定**：interact 切面按参数名取 `videoId/replyCommentId/content/reason`，或取 `commentId` 反查评论补 `videoId`+`replyCommentId`；新加 `@RecordUserMessage` 的接口要保持这些参数名。
 
 ## 9. 已实现接口（后端）
 
@@ -337,11 +350,32 @@ cd e:\workspace\easylive\easylive-front\easylive-front-admin  # npm install; npm
 | web | `POST /account/login` | 校验验证码/密码/状态 → 写 Redis token、写 Cookie `webToken`，更新最后登录 IP/时间 |
 | web | `POST /account/autoLogin` | 取 token 用户，临近过期自动续期 |
 | web | `POST /uCenter/postVideo` | 投稿（新增/修改）：分P数量校验、状态校验、删除分P比对、入转码/删除队列 |
+| web | `POST /video/getRecommendedVideo` | 首页推荐（正式表 `recommend_type=1`，`v.last_update_time desc`，联表 UP 主） |
+| web | `POST /video/getVideoInfoList` | 分区视频分页（`recommend_type=0`，按 `pCategoryId/categoryId`，联表 UP 主） |
+| web | `POST /video/getVideoInfo` | 视频详情：UP 主信息 + 是否关注 + Feign interact 补 `liked/coined/collected`（interact 异常只降级为 false） |
+| web | `POST /video/getVideoPartInfoList` | 视频全部分P（`part_index asc`）；视频不在正式表抛 600 |
+| web | `POST /video/getVideoCurrentPlayCount` | 在线人数心跳（zset），设备首次播放时 `play_count+1`，返回在线设备数 |
 | web(inner) | `POST /inner/video/transferVideoPart4Db` | 转码回调：写分P转码结果，按同视频分P汇总决定视频 status（1 / 仍转码中 / 2） |
 | web(inner) | `POST /inner/video/getPendingVideoInfoList` | 待审核列表（`status=2`，`queryVideoPartInfo=true`，按 `v.last_update_time desc`） |
 | web(inner) | `POST /inner/video/auditVideoStatus` | 审核：只允许 3/4；乐观锁要求原状态为 2；重置分P `update_type`；**通过才**同步正式表 + 删待删目录 |
 | web(inner) | `POST /inner/video/getVideoInfoPostByVideoId` | 取稿件（interact 发消息取 up 主/审核状态） |
 | web(inner) | `POST /inner/video/getVideoPartInfoByPartId` | 分P信息（正式表优先，回退上传表） |
+| web(inner) | `POST /inner/video/getVideoInfoByVideoId`、`getVideoInfoByPartId` | 正式表视频 / 按分P查所属视频（interact 校验视频、取 up 主） |
+| web(inner) | `POST /inner/video/updateBulletCommentCount`、`updateCommentCount`、`updateLikeCount`、`updateCollectCount`、`updateCoinCount` | 视频计数原子变化（`videoId` + `count`，SQL `ifnull(x,0)+count`） |
+| web(inner) | `POST /inner/userInfo/getUserInfoByUserIdList` | 批量查用户（`@RequestBody List<String>`，interact 补评论昵称头像） |
+| web(inner) | `POST /inner/userInfo/updateCoinCount` | 增减硬币（正数同时加 current/total，负数只减 current 且不能为负，不足则更新 0 行），返回更新条数 |
+| interact | `POST /comment/postComment` | 发评论/回复（`@GlobalTransactional`；校验视频存在且 `allow_comment=1`、回复对象同视频；一级评论 video 评论数 +1），`@RecordUserMessage(COMMENT)` |
+| interact | `POST /comment/loadComment` | 一级评论分页（置顶评论每页都带，其余按 orderType 0 最新/1 最热；批量补昵称头像） |
+| interact | `POST /comment/loadChildComment` | 一级评论下全部子评论（`post_time asc`，补昵称头像） |
+| interact | `POST /comment/pinComment` / `unpinComment` | 置顶/取消置顶（仅 up 主可操作，仅一级评论可置顶，置顶时先取消该视频原置顶） |
+| interact | `POST /comment/delComment` | 删评论（up 主或评论作者；一级评论连带删子评论并 video 评论数 -1，`@GlobalTransactional`） |
+| interact | `POST /bulletComment/postBulletComment` | 发弹幕（`@GlobalTransactional`；按分P查视频并校验 `allow_bullet_comment=1`，video 弹幕数 +1） |
+| interact | `POST /bulletComment/loadBulletComment` | 分P弹幕列表（`BulletCommentDto`，按 ID 升序；视频不存在或不允许发弹幕返回空集合） |
+| interact | `POST /bulletComment/delBulletComment` | 删弹幕（发送者或 up 主；`@GlobalTransactional`，video 弹幕数 -1） |
+| interact | `POST /userAction/doCommentLike` / `doCommentHate` | 评论赞/踩切换（互斥，`@GlobalTransactional`，`like_count/hate_count` 原子增减）；无消息注解 |
+| interact | `POST /userAction/doVideoLike` / `doVideoCollect` | 视频赞/收藏切换（`@GlobalTransactional`，web 计数 ±1）；`@RecordUserMessage(LIKE/COLLECTION)` |
+| interact | `POST /userAction/doVideoCoin` | 投币（`actionCount` 1~2；已投过直接返回；扣本人硬币=0 行抛“硬币不足”回滚；加 up 主硬币；web `coin_count` +n）；`@RecordUserMessage(COIN)` |
+| interact(inner) | `POST /inner/userAction/getUserActionStatus` | 查用户对视频的赞/币/收藏状态（`comment_id=0` 的记录） |
 | interact(inner) | `POST /inner/userMessage/sendUserMessage` | 发用户消息（admin 系统消息；参数 `sendUserId/videoId/messageType/replyCommentId/content/reason`） |
 | resource | `POST /getUploadId` | 申请分片上传ID，创建 `file/temp/YYYYMMDD/{userId}{uploadId}` |
 | resource | `POST /uploadChunk` | 上传单个分片（分片大小按 `upload.chunk.size`、整文件按系统设置限制） |
@@ -351,5 +385,5 @@ cd e:\workspace\easylive\easylive-front\easylive-front-admin  # npm install; npm
 | resource | `GET /videoResource/{partId}`、`GET /videoResource/{partId}/{ts:.+}` | HLS 播放（m3u8 + ts，读 `easylive:videoPartInfo` 缓存），m3u8 请求同时把播放信息入 `easylive:queue:videoPlay` |
 | resource(inner) | `GET /inner/file/getResource`、`GET /inner/file/videoResource/{partId}`、`GET /inner/file/videoResource/{partId}/{ts:.+}` | 内部文件流（admin 转发用，复用 `FileController`） |
 
-其余 Service（videoInfo 详情/搜索、videoPart、series、focus、history、statistics、comment、bulletComment、action、message 的 C 端接口）只有生成的 CRUD 方法，**未暴露 Controller**；`interact` 目前只有 inner 消息接口。经网关访问路径加前缀：`/web/...`、`/admin/...`、`/interact/...`、`/file/...`；`/inner/**` 只走服务间 Feign，不经网关。
+其余 Service 只有生成的 CRUD 方法、**未暴露 Controller**：videoPart/series/focus/history/statistics（web）、message 的 C 端接口（interact，未读/已读/列表都没做）、`EsSearchComponent.search`（首页搜索未暴露）。经网关访问路径加前缀：`/web/...`、`/admin/...`、`/interact/...`、`/file/...`；`/inner/**` 只走服务间 Feign，不经网关。interact 的 C 端接口全部 `@PostMapping`，不登录也能调的只有 `loadComment/loadChildComment/loadBulletComment`。
 
